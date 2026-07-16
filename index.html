@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gradelight Pro - G9 Oberstufen-Notenrechner</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html {
+            background-color: #000000 !important;
+            background: #000000 !important;
+        }
+        body {
+            background-color: #000000 !important;
+            background: #000000 !important;
+            font-family: 'Inter', sans-serif;
+            color: #E2E8F0;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Ambient background glow elements */
+        .ambient-glow-1 {
+            position: fixed;
+            width: 500px;
+            height: 500px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.03) 50%, transparent 100%);
+            top: -100px;
+            right: -50px;
+            z-index: 0;
+            pointer-events: none;
+            filter: blur(80px);
+            animation: pulse-slow 12s infinite alternate;
+        }
+        .ambient-glow-2 {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(5, 150, 105, 0.08) 0%, rgba(16, 185, 129, 0.02) 50%, transparent 100%);
+            bottom: -150px;
+            left: -150px;
+            z-index: 0;
+            pointer-events: none;
+            filter: blur(100px);
+            animation: pulse-slow 16s infinite alternate;
+        }
+        .ambient-glow-3 {
+            position: fixed;
+            width: 450px;
+            height: 450px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.06) 0%, rgba(5, 150, 105, 0.01) 50%, transparent 100%);
+            top: 40%;
+            left: 25%;
+            z-index: 0;
+            pointer-events: none;
+            filter: blur(90px);
+            animation: pulse-slow 10s infinite alternate;
+        }
+
+        @keyframes pulse-slow {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.1); opacity: 1; }
+        }
+
+        /* Glassmorphism panel styling */
+        .liquid-glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.005) 100%);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 
+                inset 0 1px 1px 0 rgba(255, 255, 255, 0.05),
+                0 20px 40px -15px rgba(0, 0, 0, 0.7);
+        }
+
+        .liquid-glass-header {
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(20px) saturate(160%);
+            -webkit-backdrop-filter: blur(20px) saturate(160%);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .liquid-glass-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0%, rgba(255, 255, 255, 0.002) 100%);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Custom inputs */
+        .glass-input {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+            backdrop-filter: blur(8px);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .glass-input:focus {
+            border-color: rgba(16, 185, 129, 0.6);
+            background: rgba(255, 255, 255, 0.06);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+            outline: none;
+        }
+
+        /* Custom scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Modal transitions */
+        .modal-backdrop {
+            transition: opacity 0.25s ease-out;
+        }
+        .modal-content {
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease-out;
+        }
+
+        /* Accordion transition drawer */
+        .accordion-drawer {
+            transition: max-height 0.25s ease-out, opacity 0.25s ease-out;
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+        }
+        .accordion-drawer.expanded {
+            max-height: 2000px;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="pb-16 selection:bg-[#10B981]/30 selection:text-emerald-200">
+    <!-- Ambient glows -->
+    <div class="ambient-glow-1"></div>
+    <div class="ambient-glow-2"></div>
+    <div class="ambient-glow-3"></div>
+
+    <!-- Toast Notification Overlay -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Hero Header Area -->
+    <header class="sticky top-0 z-20 liquid-glass-header shadow-lg">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-[#10B981] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-[#10B981]/25">
+                    <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold font-display tracking-tight text-white flex items-center gap-1.5">
+                        Gradelight Pro <span class="text-[#10B981] font-medium text-xs px-2 py-0.5 rounded-full bg-[#10B981]/10 border border-[#10B981]/20 font-sans">Pro</span>
+                    </h1>
+                    <p class="text-xs text-zinc-400 font-medium">Gymnasiale Oberstufe • 0 bis 15 Punkte System</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button
+                    onclick="openAddSubjectModal()"
+                    class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#10B981] hover:bg-[#059669] text-white transition-all shadow-lg shadow-[#10B981]/20 active:scale-95 hover:scale-[1.02] cursor-pointer"
+                >
+                    <i data-lucide="plus" class="w-4 h-4"></i> Fach hinzufügen
+                </button>
+                <button
+                    onclick="openBackupModal()"
+                    class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white/5 border border-white/5 text-gray-300 hover:text-white hover:bg-white/10 transition-all active:scale-95 hover:scale-[1.02] cursor-pointer"
+                >
+                    <i data-lucide="folder-sync" class="w-4 h-4"></i> Daten Backup
+                </button>
+                <button
+                    onclick="resetToDefaults()"
+                    title="Auf Daten vom Screenshot zurücksetzen"
+                    class="p-2 rounded-xl bg-white/5 border border-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-all active:scale-95 cursor-pointer"
+                >
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-6 space-y-6 relative z-10">
+        
+        <!-- Prominent Overall Average Banner -->
+        <section class="liquid-glass border border-emerald-500/20 rounded-3xl p-6 shadow-2xl relative overflow-hidden shadow-emerald-950/20">
+            <div class="absolute right-0 top-0 -translate-y-4 translate-x-4 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/20 font-sans">
+                        <i data-lucide="award" class="w-3.5 h-3.5"></i> Prominenter Gesamtschnitt
+                    </span>
+                    <h2 id="average-banner-title" class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-2.5 font-display">
+                        Notendurchschnitt für Halbjahr 1
+                    </h2>
+                    <p class="text-xs text-zinc-400 mt-1 max-w-xl leading-relaxed">
+                        Dieser Durchschnitt basiert auf allen eingetragenen Leistungen. In der gymnasialen Oberstufe fließen die exakten Nachkommastellen für die vollste Präzision ein.
+                    </p>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-6 md:gap-8 bg-black/40 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/5">
+                    <div class="text-center md:text-left">
+                        <span class="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">Exakter Punktwert</span>
+                        <div id="exact-points-val" class="text-3xl sm:text-4xl font-black font-mono text-[#10B981] tracking-tight mt-0.5">
+                            0.00 <span class="text-sm font-medium text-zinc-400">NP</span>
+                        </div>
+                    </div>
+                    <div class="h-8 w-[1px] bg-white/10 hidden sm:block"></div>
+                    <div class="text-center md:text-left">
+                        <span class="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">Genaue Dezimalnote</span>
+                        <div id="exact-grade-val" class="text-3xl sm:text-4xl font-black font-mono text-[#10B981] tracking-tight mt-0.5">
+                            —
+                        </div>
+                    </div>
+                    <div class="h-8 w-[1px] bg-white/10 hidden sm:block"></div>
+                    <div class="text-center md:text-left">
+                        <span class="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">Zeugnis-Schnitt</span>
+                        <div id="rounded-schnitt-val" class="text-xs font-semibold text-zinc-300 mt-1 font-mono">
+                            0.00 NP (—)
+                        </div>
+                        <span class="text-[9px] text-zinc-500 block">(gerundete Ganzzahlen)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bento Stats Grid -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            
+            <!-- Main Average Card -->
+            <div class="liquid-glass-card rounded-3xl p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute right-0 top-0 -translate-y-2 translate-x-2 w-24 h-24 bg-emerald-500/5 rounded-full blur-xl pointer-events-none"></div>
+                <div>
+                    <span id="average-card-badge" class="text-xs font-bold tracking-wider text-[#10B981] uppercase">
+                        Schnitt H1
+                    </span>
+                    <div class="mt-2 flex items-baseline gap-2">
+                        <span id="average-points-card-val" class="text-4xl font-extrabold font-mono text-[#10B981] tracking-tight">
+                            0.00
+                        </span>
+                        <span class="text-zinc-400 font-mono text-sm">NP</span>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
+                    <span class="text-xs text-zinc-400">Dezimalnote:</span>
+                    <span id="average-grade-card-val" class="text-sm font-bold font-mono text-emerald-400">
+                        —
+                    </span>
+                </div>
+            </div>
+
+            <!-- Warnings Card -->
+            <div class="liquid-glass-card rounded-3xl p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute right-0 top-0 -translate-y-2 translate-x-2 w-24 h-24 bg-rose-500/5 rounded-full blur-xl pointer-events-none"></div>
+                <div>
+                    <span class="text-xs font-bold tracking-wider text-rose-400 uppercase flex items-center gap-1">
+                        <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Unterbelegungen
+                    </span>
+                    <div class="mt-2 flex items-baseline gap-2">
+                        <span id="underachieving-count-val" class="text-4xl font-extrabold font-mono tracking-tight text-white">
+                            0
+                        </span>
+                        <span class="text-zinc-400 text-xs font-medium">Fächer &lt; 5 NP</span>
+                    </div>
+                </div>
+                <div id="underachieving-desc-val" class="mt-4 pt-3 border-t border-white/5 text-xs text-zinc-400 flex items-center gap-1.5">
+                    <span class="text-emerald-400 font-medium">Alles im grünen Bereich!</span>
+                </div>
+            </div>
+
+            <!-- Quick Stats Card -->
+            <div class="liquid-glass-card rounded-3xl p-5 flex flex-col justify-between relative overflow-hidden">
+                <div>
+                    <span class="text-xs font-bold tracking-wider text-zinc-400 uppercase">Statistik</span>
+                    <div class="mt-2 space-y-1">
+                        <div class="flex justify-between text-sm">
+                            <span class="text-zinc-400">Noten eingetragen:</span>
+                            <span id="total-grades-count-val" class="font-bold text-white font-mono">0</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-zinc-400">Aktive Fächer:</span>
+                            <span id="active-subjects-count-val" class="font-bold text-white font-mono">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-white/5 flex justify-between text-[11px] text-zinc-500 font-mono">
+                    <span>Notenpunkte 15 = 1+</span>
+                    <span>0 = Note 6</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Semester Tabs Navigation -->
+        <section>
+            <div class="bg-black/40 backdrop-blur-md p-1 rounded-2xl border border-white/5 flex flex-wrap gap-1">
+                <button
+                    onclick="switchSemester(1)"
+                    id="tab-semester-1"
+                    class="flex-1 min-w-[100px] text-center py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer bg-emerald-500 text-black font-bold shadow-lg shadow-emerald-500/20"
+                >
+                    Halbjahr 1 <span class="text-[11px] opacity-70 font-normal">(12/1)</span>
+                </button>
+                <button
+                    onclick="switchSemester(2)"
+                    id="tab-semester-2"
+                    class="flex-1 min-w-[100px] text-center py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer text-zinc-400 hover:text-white hover:bg-white/5"
+                >
+                    Halbjahr 2 <span class="text-[11px] opacity-70 font-normal">(12/2)</span>
+                </button>
+                <button
+                    onclick="switchSemester(3)"
+                    id="tab-semester-3"
+                    class="flex-1 min-w-[100px] text-center py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer text-zinc-400 hover:text-white hover:bg-white/5"
+                >
+                    Halbjahr 3 <span class="text-[11px] opacity-70 font-normal">(13/1)</span>
+                </button>
+                <button
+                    onclick="switchSemester(4)"
+                    id="tab-semester-4"
+                    class="flex-1 min-w-[100px] text-center py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer text-zinc-400 hover:text-white hover:bg-white/5"
+                >
+                    Halbjahr 4 <span class="text-[11px] opacity-70 font-normal">(13/2)</span>
+                </button>
+                <button
+                    onclick="switchSemester('all')"
+                    id="tab-semester-all"
+                    class="flex-1 min-w-[140px] text-center py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer text-zinc-400 hover:text-white hover:bg-white/5"
+                >
+                    Gesamtübersicht Matrix
+                </button>
+            </div>
+        </section>
+
+        <!-- Main Subject View Container -->
+        <section id="subject-main-view">
+            <!-- Populated Dynamically by Javascript -->
+        </section>
+
+        <!-- Help & Points System Information -->
+        <section class="liquid-glass-card rounded-3xl p-5 relative overflow-hidden space-y-4">
+            <h3 class="text-base font-bold text-white flex items-center gap-2 font-display">
+                <i data-lucide="info" class="w-5 h-5 text-[#10B981]"></i> Punkte-Notensystem der gymnasialen Oberstufe
+            </h3>
+            <div class="text-sm text-zinc-400 leading-relaxed space-y-2">
+                <p>
+                    In der gymnasialen Oberstufe (wie in Bayern) werden Noten als Notenpunkte von <strong>0 bis 15</strong> vergeben.
+                    Die Berechnung des Fachschnitts erfolgt standardmäßig zu <strong>50% aus der schriftlichen Klausurnote (Schulaufgabe)</strong> und zu <strong>50% aus dem Durchschnitt aller mündlichen Noten</strong>.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 pt-2">
+                <div class="bg-white/5 border border-white/5 p-2.5 rounded-2xl text-center space-y-1">
+                    <div class="font-mono font-bold text-xs text-emerald-400">15, 14, 13 Pkt</div>
+                    <div class="text-white text-xs font-semibold">Note 1+, 1, 1-</div>
+                    <div class="text-[10px] text-zinc-500">Sehr gut</div>
+                </div>
+                <div class="bg-white/5 border border-white/5 p-2.5 rounded-2xl text-center space-y-1">
+                    <div class="font-mono font-bold text-xs text-emerald-400">12, 11, 10 Pkt</div>
+                    <div class="text-white text-xs font-semibold">Note 2+, 2, 2-</div>
+                    <div class="text-[10px] text-zinc-500">Gut</div>
+                </div>
+                <div class="bg-white/5 border border-white/5 p-2.5 rounded-2xl text-center space-y-1">
+                    <div class="font-mono font-bold text-xs text-amber-400">09, 08, 07 Pkt</div>
+                    <div class="text-white text-xs font-semibold">Note 3+, 3, 3-</div>
+                    <div class="text-[10px] text-zinc-500">Befriedigend</div>
+                </div>
+                <div class="bg-white/5 border border-white/5 p-2.5 rounded-2xl text-center space-y-1">
+                    <div class="font-mono font-bold text-xs text-amber-400">06, 05 Pkt</div>
+                    <div class="text-white text-xs font-semibold">Note 4+, 4</div>
+                    <div class="text-[10px] text-zinc-500">Ausreichend</div>
+                </div>
+                <div class="bg-white/5 border border-white/5 p-2.5 rounded-2xl text-center space-y-1">
+                    <div class="font-mono font-bold text-xs text-rose-400">04, 03, 02, 01 Pkt</div>
+                    <div class="text-white text-xs font-semibold">Note 4-, 5+, 5, 5-</div>
+                    <div class="text-[10px] text-zinc-500">Mangelhaft</div>
+                </div>
+                <div class="bg-white/5 border border-white/5 p-2.5 rounded-2xl text-center space-y-1">
+                    <div class="font-mono font-bold text-xs text-rose-500 font-bold">00 Pkt</div>
+                    <div class="text-white text-xs font-semibold">Note 6</div>
+                    <div class="text-[10px] text-zinc-500">Ungenügend</div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Add Custom Subject Modal -->
+    <div id="add-subject-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+        <div onclick="closeAddSubjectModal()" class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+        <div class="relative w-full max-w-md liquid-glass border border-emerald-500/20 rounded-3xl shadow-2xl p-6 overflow-hidden z-10 scale-95 transition-transform duration-200">
+            <button onclick="closeAddSubjectModal()" class="absolute right-4 top-4 p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <h2 class="text-lg font-bold text-white font-display flex items-center gap-2 mb-4">
+                <i data-lucide="plus-circle" class="w-5.5 h-5.5 text-[#10B981]"></i> Neues Fach hinzufügen
+            </h2>
+
+            <form onsubmit="handleAddCustomSubject(event)" class="space-y-4">
+                <!-- Subject Name Input -->
+                <div class="space-y-1.5">
+                    <label for="input-subject-name" class="text-xs font-semibold text-zinc-300">
+                        Fachname (z.B. Chemie, Latein)
+                    </label>
+                    <input
+                        id="input-subject-name"
+                        type="text"
+                        required
+                        placeholder="Physik"
+                        class="w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                    />
+                </div>
+
+                <!-- Icon Selection -->
+                <div class="space-y-1.5">
+                    <label class="text-xs font-semibold text-zinc-300 block">Symbol auswählen</label>
+                    <div id="icon-select-grid" class="grid grid-cols-4 gap-2 bg-black/20 p-3 rounded-2xl border border-white/5">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2.5">
+                    <button
+                        type="button"
+                        onclick="closeAddSubjectModal()"
+                        class="px-4 py-2 text-xs font-semibold rounded-xl hover:bg-white/5 text-zinc-300 transition-colors cursor-pointer"
+                    >
+                        Abbrechen
+                    </button>
+                    <button
+                        type="submit"
+                        class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+                    >
+                        Fach erstellen
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Backup & Manage Data Modal -->
+    <div id="backup-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200">
+        <div onclick="closeBackupModal()" class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+        <div class="relative w-full max-w-md liquid-glass border border-emerald-500/20 rounded-3xl shadow-2xl p-6 overflow-hidden z-10 scale-95 transition-transform duration-200 space-y-5">
+            <button onclick="closeBackupModal()" class="absolute right-4 top-4 p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <h2 class="text-lg font-bold text-white font-display flex items-center gap-2">
+                <i data-lucide="folder-sync" class="w-5.5 h-5.5 text-[#10B981]"></i> Daten verwalten & sichern
+            </h2>
+
+            <div class="space-y-4 text-sm text-zinc-400">
+                <p class="leading-relaxed">
+                    Sichere deine eingegebenen Noten als Datei auf deinem Gerät, um sie später wiederherzustellen oder auf ein anderes Handy/Laptop zu übertragen.
+                </p>
+
+                <!-- Export Card -->
+                <div class="bg-white/5 border border-white/5 p-4 rounded-2xl flex items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-bold text-white text-xs uppercase tracking-wider text-emerald-400">Schnitt-Backup exportieren</h3>
+                        <p class="text-[11px] text-zinc-500 mt-0.5">Sichert alle Fächer, Abitur-Badges und Notenpunkte.</p>
+                    </div>
+                    <button
+                        onclick="exportData()"
+                        class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black transition-all active:scale-95 shrink-0 cursor-pointer font-bold"
+                    >
+                        <i data-lucide="download" class="w-4 h-4"></i> Exportieren
+                    </button>
+                </div>
+
+                <!-- Standalone HTML Deployment Info Card -->
+                <div class="bg-emerald-500/5 border border-emerald-500/10 p-4 rounded-2xl space-y-2">
+                    <h3 class="font-bold text-white text-xs uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                        🌐 Offline & GitHub Pages
+                    </h3>
+                    <p class="text-[11px] text-zinc-400 leading-relaxed">
+                        Diese App ist vollständig dafür optimiert, als <strong>einzelne, eigenständige HTML-Datei</strong> offline zu laufen. Deine Daten werden absolut privat und lokal in deinem Browser (localStorage) gespeichert.
+                    </p>
+                    <p class="text-[11px] text-zinc-400 leading-relaxed">
+                        Du kannst diese Datei einfach per Doppelklick offline öffnen oder direkt auf <strong>GitHub Pages</strong> hochladen!
+                    </p>
+                </div>
+
+                <!-- Import Drag and Drop Zone -->
+                <div class="space-y-2">
+                    <h3 class="font-bold text-white text-xs uppercase tracking-wider text-emerald-400">Backup einspielen</h3>
+                    
+                    <div
+                        id="drop-zone"
+                        onclick="triggerFileInput()"
+                        class="border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-2.5 border-white/10 hover:border-white/20 bg-white/5 hover:bg-white/10"
+                    >
+                        <input
+                            id="import-file"
+                            type="file"
+                            accept=".json"
+                            onchange="handleFileChange(event)"
+                            class="hidden"
+                        />
+                        <i data-lucide="upload" class="w-8 h-8 text-zinc-500"></i>
+                        <div>
+                            <p class="text-xs font-semibold text-zinc-300">
+                                Datei auswählen oder hierher ziehen
+                            </p>
+                            <p class="text-[10px] text-zinc-500 mt-1">Nur .json Backup-Dateien</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Destructive Clear all grades -->
+                <div class="pt-3 border-t border-white/5 flex items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-bold text-rose-400 text-xs uppercase tracking-wider">Werkseinstellung</h3>
+                        <p class="text-[11px] text-zinc-500 mt-0.5">Löscht alle jemals eingetragenen Noten.</p>
+                    </div>
+                    <button
+                        onclick="clearAllGrades()"
+                        class="px-3 py-2 text-xs font-semibold rounded-lg border border-rose-500/20 hover:border-rose-500 text-rose-400 hover:text-rose-300 bg-rose-500/5 hover:bg-rose-500/10 transition-all cursor-pointer"
+                    >
+                        Noten leeren
+                    </button>
+                </div>
+
+            </div>
+
+            <div class="pt-2 flex justify-end">
+                <button
+                    type="button"
+                    onclick="closeBackupModal()"
+                    class="px-4 py-2 text-xs font-semibold rounded-xl bg-white/5 hover:bg-white/10 text-zinc-200 transition-colors cursor-pointer"
+                >
+                    Schließen
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Humble Footer -->
+    <footer class="border-t border-white/5 py-6 text-center text-xs text-zinc-500 max-w-5xl mx-auto px-4">
+        <div>Erstellt für Schüler der gymnasialen Oberstufe • Berechnung nach bayerischer G9 Schulordnung</div>
+        <div class="mt-1">Ganzzahlige Rundungen fließen vorschriftsmäßig in den Schnitt ein.</div>
+    </footer>
+
+    <!-- App Logic -->
+    <script>
+        // Default subjects data (fully matching src/data.ts)
+        const DEFAULT_SUBJECTS = [
+            {
+                id: "mathematik",
+                name: "Mathematik",
+                icon: "Calculator",
+                grades: {
+                    1: { schulaufgabe: 4, muendlich: [0, 0] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "deutsch",
+                name: "Deutsch",
+                icon: "BookOpen",
+                grades: {
+                    1: { schulaufgabe: 7, muendlich: [9] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "englisch",
+                name: "Englisch",
+                icon: "MessageSquare",
+                grades: {
+                    1: { schulaufgabe: 9, muendlich: [12, 6, 10] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "informatik",
+                name: "Informatik",
+                icon: "Laptop",
+                grades: {
+                    1: { schulaufgabe: 4, muendlich: [4] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "kunst",
+                name: "Kunst",
+                icon: "Palette",
+                grades: {
+                    1: { schulaufgabe: 13, muendlich: [13, 13] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "biologie",
+                name: "Biologie",
+                icon: "Leaf",
+                grades: {
+                    1: { schulaufgabe: 3, muendlich: [11, 6, 12] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "ethik",
+                name: "Ethik",
+                icon: "Heart",
+                grades: {
+                    1: { schulaufgabe: 9, muendlich: [10, 12] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "geographie",
+                name: "Geographie",
+                icon: "Globe",
+                grades: {
+                    1: { schulaufgabe: 2, muendlich: [7] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "geschichte",
+                name: "Geschichte",
+                icon: "Landmark",
+                grades: {
+                    1: { schulaufgabe: 13, muendlich: [9] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "politik",
+                name: "Politik",
+                icon: "Flag",
+                grades: {
+                    1: { schulaufgabe: 4, muendlich: [8] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "sport",
+                name: "Sport",
+                icon: "Dumbbell",
+                grades: {
+                    1: { schulaufgabe: null, muendlich: [10, 13, 10] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+            {
+                id: "w-seminar",
+                name: "W-Seminar",
+                icon: "GraduationCap",
+                grades: {
+                    1: { schulaufgabe: null, muendlich: [] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] },
+                },
+            },
+        ];
+
+        const AVAILABLE_ICONS = [
+            { name: "BookOpen", label: "Deutsch/Literatur" },
+            { name: "MessageSquare", label: "Sprachen" },
+            { name: "Calculator", label: "Mathematik" },
+            { name: "Laptop", label: "Informatik" },
+            { name: "Palette", label: "Kunst/Musik" },
+            { name: "Leaf", label: "Biologie/Naturwissenschaften" },
+            { name: "Heart", label: "Ethik/Religion" },
+            { name: "Globe", label: "Geographie" },
+            { name: "Landmark", label: "Geschichte" },
+            { name: "Flag", label: "Politik/Sozialkunde" },
+            { name: "Dumbbell", label: "Sport" },
+            { name: "GraduationCap", label: "Seminar/Sonstiges" }
+        ];
+
+        // Global State
+        let subjects = [];
+        let currentSemester = 1; // 1, 2, 3, 4 or 'all'
+        let expandedSubjectId = null;
+        let selectedNewSubjectIcon = "BookOpen";
+
+        // Local storage load/save
+        function loadState() {
+            const saved = localStorage.getItem("oberstufe_grades_v1");
+            if (saved) {
+                try {
+                    subjects = JSON.parse(saved);
+                    return;
+                } catch (e) {
+                    console.error("Failed to parse grades from localStorage", e);
+                }
+            }
+            subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+        }
+
+        function saveState() {
+            localStorage.setItem("oberstufe_grades_v1", JSON.stringify(subjects));
+            updateUI();
+        }
+
+        // Grade math calculations (porting utils.ts)
+        function getOralAverage(muendlichGrades) {
+            if (!muendlichGrades || muendlichGrades.length === 0) return null;
+            const sum = muendlichGrades.reduce((acc, val) => acc + val, 0);
+            return sum / muendlichGrades.length;
+        }
+
+        function getSubjectAverage(semesterGrades) {
+            const sa = semesterGrades.schulaufgabe;
+            const oralAvg = getOralAverage(semesterGrades.muendlich);
+
+            if (sa !== null && oralAvg !== null) {
+                return (sa + oralAvg) / 2;
+            } else if (sa !== null) {
+                return sa;
+            } else if (oralAvg !== null) {
+                return oralAvg;
+            }
+            return null;
+        }
+
+        function pointsToGrade(points) {
+            if (points >= 15) return 1.0;
+            if (points <= 0) return 6.0;
+            const val = (17 - points) / 3;
+            return Math.max(1.0, Math.min(6.0, Math.round(val * 10) / 10));
+        }
+
+        function pointsToExactGrade(points) {
+            if (points >= 15) return 1.0;
+            if (points <= 0) return 6.0;
+            const val = (17 - points) / 3;
+            return Math.max(1.0, Math.min(6.0, val));
+        }
+
+        function getPointColorInfo(points) {
+            if (points >= 10) {
+                return {
+                    bg: "bg-emerald-600 text-white",
+                    text: "text-emerald-400",
+                    border: "border-emerald-500/20",
+                    lightBg: "bg-emerald-500/10",
+                    bullet: "bg-emerald-500",
+                };
+            } else if (points >= 5) {
+                return {
+                    bg: "bg-amber-500 text-white",
+                    text: "text-amber-400",
+                    border: "border-amber-500/20",
+                    lightBg: "bg-amber-500/10",
+                    bullet: "bg-amber-500",
+                };
+            } else {
+                return {
+                    bg: "bg-rose-600 text-white",
+                    text: "text-rose-400",
+                    border: "border-rose-500/20",
+                    lightBg: "bg-rose-500/10",
+                    bullet: "bg-rose-500",
+                };
+            }
+        }
+
+        function getOverallStats(semId) {
+            let totalPoints = 0;
+            let totalExactPoints = 0;
+            let subjectCount = 0;
+            let underachievingCount = 0; // < 5 points (Unterbelegungen)
+            let totalGradesCount = 0;
+
+            const processSubjectSemester = (sub, sId) => {
+                const avg = getSubjectAverage(sub.grades[sId]);
+                if (avg !== null) {
+                    const roundedPoints = Math.round(avg);
+                    totalPoints += roundedPoints;
+                    totalExactPoints += avg;
+                    subjectCount++;
+
+                    if (roundedPoints < 5) {
+                        underachievingCount++;
+                    }
+                }
+
+                if (sub.grades[sId].schulaufgabe !== null) totalGradesCount++;
+                totalGradesCount += sub.grades[sId].muendlich.length;
+            };
+
+            if (semId === "all") {
+                subjects.forEach((sub) => {
+                    [1, 2, 3, 4].forEach((sId) => {
+                        processSubjectSemester(sub, sId);
+                    });
+                });
+            } else {
+                subjects.forEach((sub) => {
+                    processSubjectSemester(sub, semId);
+                });
+            }
+
+            const averagePoints = subjectCount > 0 ? totalPoints / subjectCount : 0;
+            const averageGrade = subjectCount > 0 ? pointsToGrade(averagePoints) : null;
+            const exactAveragePoints = subjectCount > 0 ? totalExactPoints / subjectCount : 0;
+            const exactAverageGrade = subjectCount > 0 ? pointsToExactGrade(exactAveragePoints) : null;
+
+            return {
+                averagePoints,
+                averageGrade,
+                exactAveragePoints,
+                exactAverageGrade,
+                underachievingCount,
+                totalGradesCount,
+                activeSubjectsCount: subjectCount,
+            };
+        }
+
+        // Notification / Toast helper
+        function triggerNotification(text, type = "success") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            
+            const isSuccess = type === "success";
+            toast.className = `px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border backdrop-blur-xl transition-all duration-300 transform translate-y-[-20px] opacity-0 pointer-events-auto ${
+                isSuccess
+                    ? "bg-[#131B15]/90 border-[#10B981]/30 text-emerald-300 shadow-[#10B981]/5"
+                    : "bg-rose-950/90 border-rose-500/30 text-rose-300 shadow-rose-950/5"
+            }`;
+
+            const iconName = isSuccess ? "check" : "x-circle";
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" class="w-5 h-5 ${isSuccess ? 'text-[#10B981]' : 'text-rose-400'} shrink-0"></i>
+                <span class="font-medium text-sm">${text}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            // Animate in
+            setTimeout(() => {
+                toast.classList.remove("translate-y-[-20px]", "opacity-0");
+            }, 10);
+
+            // Animate out
+            setTimeout(() => {
+                toast.classList.add("translate-y-[-20px]", "opacity-0");
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 4000);
+        }
+
+        // Modals management
+        function openAddSubjectModal() {
+            const modal = document.getElementById("add-subject-modal");
+            document.getElementById("input-subject-name").value = "";
+            renderIconSelectGrid();
+            modal.classList.remove("opacity-0", "pointer-events-none");
+            modal.querySelector(".relative").classList.remove("scale-95");
+        }
+
+        function closeAddSubjectModal() {
+            const modal = document.getElementById("add-subject-modal");
+            modal.classList.add("opacity-0", "pointer-events-none");
+            modal.querySelector(".relative").classList.add("scale-95");
+        }
+
+        function renderIconSelectGrid() {
+            const grid = document.getElementById("icon-select-grid");
+            grid.innerHTML = "";
+
+            AVAILABLE_ICONS.forEach((ico) => {
+                const isActive = selectedNewSubjectIcon === ico.name;
+                const button = document.createElement("button");
+                button.type = "button";
+                button.onclick = () => {
+                    selectedNewSubjectIcon = ico.name;
+                    renderIconSelectGrid();
+                };
+                button.title = ico.label;
+                button.className = `p-2 rounded-xl border flex flex-col items-center justify-center transition-all cursor-pointer ${
+                    isActive
+                        ? "bg-emerald-500/10 border-emerald-500 text-emerald-300 scale-105"
+                        : "bg-white/5 border-white/5 text-zinc-500 hover:text-zinc-200 hover:border-zinc-500"
+                }`;
+
+                const iconMap = {
+                    "BookOpen": "book-open",
+                    "MessageSquare": "message-square",
+                    "Calculator": "calculator",
+                    "Laptop": "laptop",
+                    "Palette": "palette",
+                    "Leaf": "leaf",
+                    "Heart": "heart",
+                    "Globe": "globe",
+                    "Landmark": "landmark",
+                    "Flag": "flag",
+                    "Dumbbell": "dumbbell",
+                    "GraduationCap": "graduation-cap"
+                };
+
+                const mappedIcon = iconMap[ico.name] || "book-open";
+
+                button.innerHTML = `
+                    <i data-lucide="${mappedIcon}" class="w-5 h-5 mb-1"></i>
+                    <span class="text-[9px] truncate max-w-full text-zinc-400">${ico.name}</span>
+                `;
+                grid.appendChild(button);
+            });
+            lucide.createIcons();
+        }
+
+        function openBackupModal() {
+            const modal = document.getElementById("backup-modal");
+            modal.classList.remove("opacity-0", "pointer-events-none");
+            modal.querySelector(".relative").classList.remove("scale-95");
+        }
+
+        function closeBackupModal() {
+            const modal = document.getElementById("backup-modal");
+            modal.classList.add("opacity-0", "pointer-events-none");
+            modal.querySelector(".relative").classList.add("scale-95");
+        }
+
+        // Actions
+        function handleAddCustomSubject(e) {
+            e.preventDefault();
+            const inputEl = document.getElementById("input-subject-name");
+            const name = inputEl.value.trim();
+            if (!name) return;
+
+            const id = name.toLowerCase()
+                .replace(/ä/g, "ae")
+                .replace(/ö/g, "oe")
+                .replace(/ü/g, "ue")
+                .replace(/ß/g, "ss")
+                .replace(/[^a-z0-9]/g, "-");
+
+            if (subjects.some((sub) => sub.id === id)) {
+                triggerNotification("Ein Fach mit diesem Namen existiert bereits!", "error");
+                return;
+            }
+
+            const newSub = {
+                id,
+                name,
+                icon: selectedNewSubjectIcon,
+                grades: {
+                    1: { schulaufgabe: null, muendlich: [] },
+                    2: { schulaufgabe: null, muendlich: [] },
+                    3: { schulaufgabe: null, muendlich: [] },
+                    4: { schulaufgabe: null, muendlich: [] }
+                }
+            };
+
+            subjects.push(newSub);
+            closeAddSubjectModal();
+            expandedSubjectId = id;
+            triggerNotification(`Fach "${name}" wurde hinzugefügt.`, "success");
+            saveState();
+        }
+
+        function deleteSubject(subjectId) {
+            if (confirm("Möchtest du dieses Fach wirklich unwiderruflich löschen?")) {
+                subjects = subjects.filter((sub) => sub.id !== subjectId);
+                expandedSubjectId = null;
+                triggerNotification("Fach erfolgreich gelöscht.", "success");
+                saveState();
+            }
+        }
+
+        function resetToDefaults() {
+            if (confirm("Möchtest du alle Fächer und Noten auf den Stand deines Screenshots zurücksetzen? Deine aktuellen Eingaben gehen dabei verloren.")) {
+                subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+                expandedSubjectId = null;
+                triggerNotification("Auf Screenshot-Ausgangsdaten zurückgesetzt!", "success");
+                saveState();
+            }
+        }
+
+        function clearAllGrades() {
+            if (confirm("Möchtest du wirklich ALLE eingetragenen Noten in allen Halbjahren löschen?")) {
+                subjects = subjects.map((sub) => ({
+                    ...sub,
+                    grades: {
+                        1: { schulaufgabe: null, muendlich: [] },
+                        2: { schulaufgabe: null, muendlich: [] },
+                        3: { schulaufgabe: null, muendlich: [] },
+                        4: { schulaufgabe: null, muendlich: [] }
+                    }
+                }));
+                expandedSubjectId = null;
+                closeBackupModal();
+                triggerNotification("Alle Noten gelöscht.", "success");
+                saveState();
+            }
+        }
+
+        function exportData() {
+            try {
+                const dataStr = JSON.stringify(subjects, null, 2);
+                const dataUri = "data:application/json;charset=utf-8," + encodeURIComponent(dataStr);
+                const link = document.createElement("a");
+                link.setAttribute("href", dataUri);
+                link.setAttribute("download", "oberstufen_noten_backup.json");
+                link.click();
+                triggerNotification("Backup-Datei erfolgreich exportiert!", "success");
+            } catch (e) {
+                triggerNotification("Export fehlgeschlagen.", "error");
+            }
+        }
+
+        function triggerFileInput() {
+            document.getElementById("import-file").click();
+        }
+
+        function handleFileChange(e) {
+            const files = e.target.files;
+            if (files && files.length > 0) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    if (event.target && event.target.result) {
+                        importJson(event.target.result);
+                    }
+                };
+                reader.readAsText(files[0]);
+                e.target.value = ''; // Reset input
+            }
+        }
+
+        function importJson(jsonText) {
+            try {
+                const parsed = JSON.parse(jsonText);
+                if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].grades) {
+                    subjects = parsed;
+                    expandedSubjectId = null;
+                    closeBackupModal();
+                    triggerNotification("Noten-Backup erfolgreich geladen!", "success");
+                    saveState();
+                } else {
+                    triggerNotification("Ungültiges Backup-Format. Bitte lade ein echtes Noten-Backup hoch.", "error");
+                }
+            } catch (e) {
+                triggerNotification("Fehler beim Lesen der Datei. Keine gültige JSON.", "error");
+            }
+        }
+
+        // Drag and drop events
+        document.addEventListener("DOMContentLoaded", () => {
+            const dropZone = document.getElementById("drop-zone");
+            
+            dropZone.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                dropZone.classList.add("border-emerald-500", "bg-emerald-500/10");
+            });
+
+            dropZone.addEventListener("dragleave", () => {
+                dropZone.classList.remove("border-emerald-500", "bg-emerald-500/10");
+            });
+
+            dropZone.addEventListener("drop", (e) => {
+                e.preventDefault();
+                dropZone.classList.remove("border-emerald-500", "bg-emerald-500/10");
+                const files = e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        if (event.target && event.target.result) {
+                            importJson(event.target.result);
+                        }
+                    };
+                    reader.readAsText(files[0]);
+                }
+            });
+        });
+
+        // Semester switching
+        function switchSemester(sem) {
+            currentSemester = sem;
+            expandedSubjectId = null;
+
+            // Highlight tab buttons
+            [1, 2, 3, 4, 'all'].forEach((id) => {
+                const btn = document.getElementById(`tab-semester-${id}`);
+                if (id === sem) {
+                    btn.className = "flex-1 min-w-[100px] text-center py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer bg-emerald-500 text-black font-bold shadow-lg shadow-emerald-500/20";
+                } else {
+                    btn.className = "flex-1 min-w-[100px] text-center py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer text-zinc-400 hover:text-white hover:bg-white/5";
+                }
+            });
+
+            updateUI();
+        }
+
+        // Grade manipulations
+        function setSchulaufgabe(subjectId, semesterId, points) {
+            subjects = subjects.map((sub) => {
+                if (sub.id === subjectId) {
+                    sub.grades[semesterId].schulaufgabe = points;
+                }
+                return sub;
+            });
+            saveState();
+        }
+
+        function addMuendlich(subjectId, semesterId, points) {
+            subjects = subjects.map((sub) => {
+                if (sub.id === subjectId) {
+                    sub.grades[semesterId].muendlich.push(points);
+                }
+                return sub;
+            });
+            saveState();
+        }
+
+        function removeMuendlich(subjectId, semesterId, index) {
+            subjects = subjects.map((sub) => {
+                if (sub.id === subjectId) {
+                    sub.grades[semesterId].muendlich.splice(index, 1);
+                }
+                return sub;
+            });
+            saveState();
+        }
+
+        function handleBatchAddMuendlich(subjectId, semesterId, inputString) {
+            if (!inputString.trim()) return;
+            const parts = inputString.split(/[\s,;]+/);
+            const validGrades = [];
+            
+            parts.forEach((p) => {
+                const parsed = parseInt(p.trim(), 10);
+                if (!isNaN(parsed) && parsed >= 0 && parsed <= 15) {
+                    validGrades.push(parsed);
+                }
+            });
+            
+            if (validGrades.length === 0) {
+                triggerNotification("Keine gültigen Notenpunkte (0-15) gefunden!", "error");
+                return;
+            }
+            
+            subjects = subjects.map((sub) => {
+                if (sub.id === subjectId) {
+                    sub.grades[semesterId].muendlich.push(...validGrades);
+                }
+                return sub;
+            });
+            
+            triggerNotification(`${validGrades.length} mündliche Noten hinzugefügt.`, "success");
+            saveState();
+        }
+
+        // Toggle Expand accordion
+        function toggleSubjectExpand(subjectId) {
+            if (expandedSubjectId === subjectId) {
+                expandedSubjectId = null;
+            } else {
+                expandedSubjectId = subjectId;
+            }
+            updateUI();
+        }
+
+        // Map UI icons strings to Lucide icon IDs
+        const iconMapping = {
+            "Calculator": "calculator",
+            "BookOpen": "book-open",
+            "MessageSquare": "message-square",
+            "Laptop": "laptop",
+            "Palette": "palette",
+            "Leaf": "leaf",
+            "Heart": "heart",
+            "Globe": "globe",
+            "Landmark": "landmark",
+            "Flag": "flag",
+            "Dumbbell": "dumbbell",
+            "GraduationCap": "graduation-cap"
+        };
+
+        // Complete UI drawing
+        function updateUI() {
+            const activeStats = getOverallStats(currentSemester);
+            
+            // 1. Prominent Average Banner Header
+            const bannerTitle = document.getElementById("average-banner-title");
+            if (currentSemester === "all") {
+                bannerTitle.textContent = "Gesamtdurchschnitt aller Halbjahre";
+            } else {
+                bannerTitle.textContent = `Notendurchschnitt für Halbjahr ${currentSemester}`;
+            }
+
+            // Points & Grade values
+            const exactPointsEl = document.getElementById("exact-points-val");
+            exactPointsEl.innerHTML = `${activeStats.exactAveragePoints.toFixed(2)} <span class="text-sm font-medium text-zinc-400">NP</span>`;
+
+            const exactGradeEl = document.getElementById("exact-grade-val");
+            exactGradeEl.textContent = activeStats.exactAverageGrade !== null ? activeStats.exactAverageGrade.toFixed(2) : "—";
+
+            const roundedSchnittEl = document.getElementById("rounded-schnitt-val");
+            const zeugnisPoints = activeStats.averagePoints.toFixed(2);
+            const zeugnisGrade = activeStats.averageGrade !== null ? activeStats.averageGrade.toFixed(2) : "—";
+            roundedSchnittEl.textContent = `${zeugnisPoints} NP (${zeugnisGrade})`;
+
+            // 2. Bento Stats cards
+            // Average Card
+            const cardBadge = document.getElementById("average-card-badge");
+            cardBadge.textContent = currentSemester === "all" ? "Gesamtschnitt" : `Schnitt H${currentSemester}`;
+
+            const avgPointsCard = document.getElementById("average-points-card-val");
+            avgPointsCard.textContent = activeStats.averagePoints.toFixed(2);
+
+            const avgGradeCard = document.getElementById("average-grade-card-val");
+            avgGradeCard.textContent = activeStats.averageGrade !== null ? activeStats.averageGrade.toFixed(1) : "—";
+
+            // Underachieving Card
+            const underPoints = document.getElementById("underachieving-count-val");
+            underPoints.textContent = activeStats.underachievingCount;
+            if (activeStats.underachievingCount > 0) {
+                underPoints.className = "text-4xl font-extrabold font-mono tracking-tight text-rose-400";
+                document.getElementById("underachieving-desc-val").innerHTML = `<span class="text-rose-300 font-medium">Achtung: Hürde für das Abitur!</span>`;
+            } else {
+                underPoints.className = "text-4xl font-extrabold font-mono tracking-tight text-white";
+                document.getElementById("underachieving-desc-val").innerHTML = `<span class="text-emerald-400 font-medium">Alles im grünen Bereich!</span>`;
+            }
+
+            // Quick Stats Card
+            document.getElementById("total-grades-count-val").textContent = activeStats.totalGradesCount;
+            document.getElementById("active-subjects-count-val").textContent = activeStats.activeSubjectsCount;
+
+            // 3. Render Subject Lists or Matrix
+            const viewContainer = document.getElementById("subject-main-view");
+            viewContainer.innerHTML = "";
+
+            if (currentSemester === "all") {
+                // RENDER MATRIX TABLE
+                const matrixDiv = document.createElement("div");
+                matrixDiv.className = "liquid-glass-card rounded-3xl overflow-hidden";
+                
+                let tbodyRowsHTML = "";
+                subjects.forEach((sub) => {
+                    let semesterAverages = [];
+                    [1, 2, 3, 4].forEach((sId) => {
+                        const avg = getSubjectAverage(sub.grades[sId]);
+                        if (avg !== null) {
+                            semesterAverages.push(Math.round(avg));
+                        }
+                    });
+
+                    const totalSubjectPoints = semesterAverages.length > 0
+                        ? semesterAverages.reduce((acc, v) => acc + v, 0) / semesterAverages.length
+                        : null;
+
+                    const subjectIconName = iconMapping[sub.icon] || "book-open";
+
+                    let semesterCellsHTML = "";
+                    [1, 2, 3, 4].forEach((sId) => {
+                        const avg = getSubjectAverage(sub.grades[sId]);
+                        const rounded = avg !== null ? Math.round(avg) : null;
+                        const colors = rounded !== null ? getPointColorInfo(rounded) : null;
+
+                        if (rounded !== null && colors) {
+                            semesterCellsHTML += `
+                                <td class="px-5 py-4 text-center cursor-pointer" onclick="switchSemester(${sId}); toggleSubjectExpand('${sub.id}')">
+                                    <button class="inline-flex items-center justify-center w-8 h-8 rounded-xl font-mono text-xs font-bold transition-transform hover:scale-110 shadow-md ${colors.bg} cursor-pointer">
+                                        ${rounded}
+                                    </button>
+                                </td>
+                            `;
+                        } else {
+                            semesterCellsHTML += `
+                                <td class="px-5 py-4 text-center cursor-pointer" onclick="switchSemester(${sId}); toggleSubjectExpand('${sub.id}')">
+                                    <span class="text-zinc-600 font-mono text-sm hover:text-white transition-colors">—</span>
+                                </td>
+                            `;
+                        }
+                    });
+
+                    let totalPointsHTML = "";
+                    if (totalSubjectPoints !== null) {
+                        totalPointsHTML = `
+                            <div class="flex flex-col items-end">
+                                <span class="text-[#10B981] font-bold">${totalSubjectPoints.toFixed(1)} NP</span>
+                                <span class="text-[10px] text-zinc-500">Note ${pointsToGrade(totalSubjectPoints).toFixed(1)}</span>
+                            </div>
+                        `;
+                    } else {
+                        totalPointsHTML = `<span class="text-zinc-600">—</span>`;
+                    }
+
+                    tbodyRowsHTML += `
+                        <tr class="hover:bg-white/5 transition-colors border-b border-white/5">
+                            <td class="px-5 py-4 font-semibold text-white flex items-center gap-2.5">
+                                <div class="p-1.5 rounded-xl bg-white/5 border border-white/10 text-zinc-300">
+                                    <i data-lucide="${subjectIconName}" class="w-4 h-4"></i>
+                                </div>
+                                <div>
+                                    <span class="text-sm">${sub.name}</span>
+                                </div>
+                            </td>
+                            ${semesterCellsHTML}
+                            <td class="px-5 py-4 text-right font-mono text-sm">
+                                ${totalPointsHTML}
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                matrixDiv.innerHTML = `
+                    <div class="p-5 border-b border-white/5 bg-black/10">
+                        <h3 class="text-base font-bold text-white font-display">Gesamtübersicht aller Semester</h3>
+                        <p class="text-xs text-zinc-400 mt-1">
+                            Hier siehst du den gemittelten Zeugnis-Punktwert jedes Faches über alle 4 Halbjahre im direkten Vergleich. Tippe auf eine Note, um direkt dorthin zu springen.
+                        </p>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-white/5 text-xs font-semibold text-zinc-400 uppercase tracking-wider bg-white/5">
+                                    <th class="px-5 py-4">Fach</th>
+                                    <th class="px-5 py-4 text-center">Halbjahr 1 (12/1)</th>
+                                    <th class="px-5 py-4 text-center">Halbjahr 2 (12/2)</th>
+                                    <th class="px-5 py-4 text-center">Halbjahr 3 (13/1)</th>
+                                    <th class="px-5 py-4 text-center">Halbjahr 4 (13/2)</th>
+                                    <th class="px-5 py-4 text-right">Schnitt</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5">
+                                ${tbodyRowsHTML}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                viewContainer.appendChild(matrixDiv);
+
+            } else {
+                // RENDER SEMESTER SUBJECT ACCORDION LIST
+                const listDiv = document.createElement("div");
+                listDiv.className = "space-y-3";
+
+                subjects.forEach((sub) => {
+                    const grades = sub.grades[currentSemester];
+                    const oralAvg = getOralAverage(grades.muendlich);
+                    const writtenAvg = grades.schulaufgabe;
+                    const subjectAvg = getSubjectAverage(grades);
+                    const roundedSubjectPoints = subjectAvg !== null ? Math.round(subjectAvg) : null;
+
+                    const hasGrades = writtenAvg !== null || grades.muendlich.length > 0;
+                    const isExpanded = expandedSubjectId === sub.id;
+
+                    const subjectIconName = iconMapping[sub.icon] || "book-open";
+
+                    let oralItemsHTML = "";
+                    if (grades.muendlich.length > 0) {
+                        grades.muendlich.forEach((pt, idx) => {
+                            oralItemsHTML += `
+                                <span class="px-2 py-0.5 bg-white/5 text-zinc-300 rounded border border-white/10 font-mono text-xs font-semibold">
+                                    ${pt}
+                                </span>
+                            `;
+                        });
+                    } else {
+                        oralItemsHTML = `<span class="text-[11px] text-zinc-500 italic">Mündlich leer</span>`;
+                    }
+
+                    let rightSectionHTML = "";
+                    if (hasGrades) {
+                        rightSectionHTML = `
+                            <div class="flex items-center gap-4 text-xs">
+                                <div class="flex flex-col text-right space-y-0.5">
+                                    ${writtenAvg !== null ? `
+                                        <span class="text-zinc-400 text-[11px] sm:text-xs">
+                                            Schulaufgabe: <strong class="text-zinc-200 font-mono">${writtenAvg.toFixed(1)}</strong> <span class="text-zinc-500 font-mono text-[10px]">(${pointsToExactGrade(writtenAvg).toFixed(1)})</span>
+                                        </span>
+                                    ` : `
+                                        <span class="text-zinc-500 text-[11px] sm:text-xs">Schulaufgabe: <span class="font-mono">—</span></span>
+                                    `}
+                                    ${oralAvg !== null ? `
+                                        <span class="text-zinc-400 text-[11px] sm:text-xs">
+                                            Mündlich: <strong class="text-[#10B981] font-mono">${oralAvg.toFixed(1)}</strong> <span class="text-zinc-500 font-mono text-[10px]">(${pointsToExactGrade(oralAvg).toFixed(1)})</span>
+                                        </span>
+                                    ` : `
+                                        <span class="text-zinc-500 text-[11px] sm:text-xs">Mündlich: <span class="font-mono">—</span></span>
+                                    `}
+                                </div>
+
+                                <div class="text-center bg-[#10B981]/10 px-3 py-1.5 rounded-xl border border-emerald-500/20 shrink-0">
+                                    <span class="text-[10px] text-[#10B981] uppercase tracking-wider font-bold block leading-none mb-0.5">Gesamt</span>
+                                    <div class="text-emerald-400 text-sm sm:text-base font-extrabold font-mono leading-none">
+                                        ${subjectAvg !== null ? `${subjectAvg.toFixed(1)} NP` : "—"}
+                                    </div>
+                                    <div class="text-[9px] text-zinc-400 font-medium mt-1 leading-none">
+                                        ${subjectAvg !== null ? `Note ${pointsToExactGrade(subjectAvg).toFixed(1)}` : ""}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        rightSectionHTML = `<span class="text-xs text-zinc-500 italic">Keine Noten</span>`;
+                    }
+
+                    // Render written fast selection point buttons
+                    let writtenButtonsHTML = "";
+                    for (let pts = 0; pts <= 15; pts++) {
+                        const isActive = writtenAvg === pts;
+                        writtenButtonsHTML += `
+                            <button
+                                onclick="setSchulaufgabe('${sub.id}', ${currentSemester}, ${pts})"
+                                class="py-1.5 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer ${
+                                    isActive
+                                        ? "bg-emerald-500 text-black scale-105 shadow-md shadow-emerald-500/20"
+                                        : "bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white border border-white/5"
+                                }"
+                            >
+                                ${pts}
+                            </button>
+                        `;
+                    }
+
+                    // Render oral fast selection point buttons
+                    let oralButtonsHTML = "";
+                    for (let pts = 0; pts <= 15; pts++) {
+                        oralButtonsHTML += `
+                            <button
+                                onclick="addMuendlich('${sub.id}', ${currentSemester}, ${pts})"
+                                class="py-1.5 rounded-lg text-xs font-bold font-mono transition-all bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white hover:scale-105 border border-white/5 active:scale-95 cursor-pointer"
+                            >
+                                ${pts}
+                            </button>
+                        `;
+                    }
+
+                    // Render delete oral list
+                    let oralDeleteListHTML = "";
+                    if (grades.muendlich.length > 0) {
+                        let innerTags = "";
+                        grades.muendlich.forEach((pt, index) => {
+                            innerTags += `
+                                <button
+                                    onclick="removeMuendlich('${sub.id}', ${currentSemester}, ${index})"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-white/5 text-zinc-300 border border-white/10 hover:bg-rose-950/40 hover:border-rose-500/50 hover:text-rose-300 transition-all cursor-pointer"
+                                    title="Klicken zum Löschen"
+                                >
+                                    ${pt} <i data-lucide="x" class="w-3 h-3 opacity-60"></i>
+                                </button>
+                            `;
+                        });
+                        oralDeleteListHTML = `
+                            <div class="pt-3 border-t border-white/5">
+                                <span class="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block mb-2">Eingetragene Mündliche Leistungen (Zum Löschen anklicken):</span>
+                                <div class="flex flex-wrap gap-2">
+                                    ${innerTags}
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    const cardElement = document.createElement("div");
+                    cardElement.className = `liquid-glass-card rounded-3xl overflow-hidden transition-all shadow-lg ${
+                        isExpanded
+                            ? "border-emerald-500/30 bg-emerald-950/10 ring-1 ring-emerald-500/20 shadow-emerald-950/20"
+                            : "hover:border-white/10 hover:bg-white/5"
+                    }`;
+
+                    cardElement.innerHTML = `
+                        <!-- Header Row -->
+                        <div
+                            onclick="toggleSubjectExpand('${sub.id}')"
+                            class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer select-none"
+                        >
+                            <div class="flex items-center gap-3">
+                                <div class="p-2.5 rounded-2xl border transition-all ${
+                                    isExpanded
+                                        ? "bg-emerald-500/10 border-emerald-500/20 text-[#10B981]"
+                                        : "bg-white/5 border-white/10 text-gray-400"
+                                }">
+                                    <i data-lucide="${subjectIconName}" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h3 class="font-bold text-white tracking-tight text-base font-display">${sub.name}</h3>
+                                    </div>
+                                    <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                                        ${writtenAvg !== null ? `
+                                            <span class="px-2 py-0.5 bg-white/5 text-white rounded border border-white/10 font-mono text-xs font-semibold shadow-sm">
+                                                SA: <span class="text-[#10B981] font-extrabold">${writtenAvg}</span>
+                                            </span>
+                                        ` : `
+                                            <span class="px-2 py-0.5 rounded border border-dashed border-zinc-600 text-[10px] text-zinc-500 font-mono bg-zinc-900/30">
+                                                SA: —
+                                            </span>
+                                        `}
+                                        <span class="text-zinc-600 text-xs font-bold">|</span>
+                                        ${oralItemsHTML}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between sm:justify-end gap-4 border-t sm:border-t-0 pt-3 sm:pt-0 border-white/5">
+                                ${rightSectionHTML}
+                                <div class="text-gray-400 shrink-0">
+                                    <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Expandable Grade Input Drawer -->
+                        <div class="accordion-drawer ${isExpanded ? 'expanded' : ''} border-t border-white/5 bg-black/40">
+                            <div class="p-4 sm:p-5 space-y-5">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    
+                                    <!-- Written Exam (Schulaufgabe) -->
+                                    <div class="bg-white/5 p-4 rounded-2xl border border-white/5 space-y-3">
+                                        <div class="flex items-center justify-between">
+                                            <h4 class="text-xs font-bold uppercase tracking-wider text-[#10B981] flex items-center gap-1.5">
+                                                <i data-lucide="book-open" class="w-4 h-4"></i> Schulaufgabe (Klausur)
+                                            </h4>
+                                            ${writtenAvg !== null ? `
+                                                <button
+                                                    onclick="setSchulaufgabe('${sub.id}', ${currentSemester}, null)"
+                                                    class="text-[10px] font-semibold text-rose-400 hover:text-rose-300 hover:underline cursor-pointer"
+                                                >
+                                                    Entfernen
+                                                </button>
+                                            ` : ""}
+                                        </div>
+
+                                        <div class="text-xs text-zinc-400 leading-relaxed">
+                                            In Bayern wird in jedem Halbjahr pro Fach genau 1 Schulaufgabe (Schriftliche Prüfung) eingetragen.
+                                        </div>
+
+                                        <!-- Keyboard input -->
+                                        <div class="flex items-center justify-between bg-black/20 px-3 py-2 rounded-xl border border-white/5">
+                                            <span class="text-xs text-zinc-300 font-medium">Tastatur-Eingabe (0-15 NP):</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="15"
+                                                placeholder="0-15"
+                                                value="${writtenAvg !== null ? writtenAvg : ''}"
+                                                onchange="const val = this.value === '' ? null : Math.max(0, Math.min(15, parseInt(this.value) || 0)); setSchulaufgabe('${sub.id}', ${currentSemester}, val)"
+                                                class="w-16 bg-black/30 border border-white/10 rounded-lg px-2 py-1 text-xs text-center font-bold font-mono text-white focus:outline-none focus:border-emerald-500"
+                                            />
+                                        </div>
+
+                                        <!-- Point Selection grid -->
+                                        <div class="space-y-1.5">
+                                            <span class="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Oder Schnell-Auswahl:</span>
+                                            <div class="grid grid-cols-8 gap-1.5">
+                                                ${writtenButtonsHTML}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Oral Grades (Mündliche Noten) -->
+                                    <div class="bg-white/5 p-4 rounded-2xl border border-white/5 space-y-3">
+                                        <h4 class="text-xs font-bold uppercase tracking-wider text-[#10B981] flex items-center gap-1.5">
+                                            <i data-lucide="plus-circle" class="w-4 h-4"></i> Mündliche Noten
+                                        </h4>
+
+                                        <div class="text-xs text-zinc-400 leading-relaxed">
+                                            Trage mündliche Abfragen, Unterrichtsbeiträge oder Kurzproben/Exen ein.
+                                        </div>
+
+                                        <!-- Keyboard inputs -->
+                                        <div class="space-y-3 bg-black/20 p-3 rounded-xl border border-white/5">
+                                            <div class="flex items-center justify-between gap-4">
+                                                <span class="text-xs text-zinc-300 font-medium">Einzelnote eintippen:</span>
+                                                <div class="flex gap-1.5 shrink-0">
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        max="15"
+                                                        placeholder="0-15"
+                                                        id="single-oral-input-${sub.id}"
+                                                        onkeydown="if(event.key === 'Enter'){ const parsed = parseInt(this.value, 10); if(!isNaN(parsed) && parsed >= 0 && parsed <= 15){ addMuendlich('${sub.id}', ${currentSemester}, parsed); this.value = ''; } else { triggerNotification('Ungültiger Wert (0-15)!', 'error'); } }"
+                                                        class="w-14 bg-black/30 border border-white/10 rounded-lg px-2 py-1 text-xs text-center font-bold font-mono text-white focus:outline-none focus:border-emerald-500"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onclick="const inputEl = document.getElementById('single-oral-input-${sub.id}'); const parsed = parseInt(inputEl.value, 10); if(!isNaN(parsed) && parsed >= 0 && parsed <= 15){ addMuendlich('${sub.id}', ${currentSemester}, parsed); inputEl.value = ''; } else { triggerNotification('Gültige Note von 0 bis 15 eingeben!', 'error'); }"
+                                                        class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold rounded-lg cursor-pointer transition-colors"
+                                                    >
+                                                        Hinzufügen
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <!-- Batch Entry -->
+                                            <div class="pt-2 border-t border-white/5 space-y-1.5">
+                                                <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+                                                    Stapelverarbeitung (mehrere Noten auf einmal):
+                                                </label>
+                                                <div class="flex gap-2">
+                                                    <input
+                                                        type="text"
+                                                        id="batch-input-${sub.id}"
+                                                        placeholder="z.B. 11, 14, 09, 12"
+                                                        onkeydown="if(event.key === 'Enter'){ handleBatchAddMuendlich('${sub.id}', ${currentSemester}, this.value); this.value = ''; }"
+                                                        class="flex-1 bg-black/30 border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onclick="const inputEl = document.getElementById('batch-input-${sub.id}'); handleBatchAddMuendlich('${sub.id}', ${currentSemester}, inputEl.value); inputEl.value = '';"
+                                                        class="px-3 py-1 bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold rounded-lg cursor-pointer transition-colors active:scale-95"
+                                                    >
+                                                        Eintragen
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Rapid Select Clickers -->
+                                        <div class="space-y-1.5">
+                                            <span class="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Oder Schnell-Auswahl:</span>
+                                            <div class="grid grid-cols-8 gap-1.5">
+                                                ${oralButtonsHTML}
+                                            </div>
+                                        </div>
+
+                                        <!-- Current oral delete tags -->
+                                        ${oralDeleteListHTML}
+                                    </div>
+                                </div>
+
+                                <!-- Subject Delete row -->
+                                <div class="pt-3 border-t border-white/5 flex items-center justify-end">
+                                    <button
+                                        onclick="deleteSubject('${sub.id}')"
+                                        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-rose-500/20 hover:border-rose-500 text-rose-400 hover:text-rose-300 bg-rose-500/5 hover:bg-rose-500/10 transition-all active:scale-95 cursor-pointer"
+                                    >
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Fach löschen
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+
+                    listDiv.appendChild(cardElement);
+                });
+
+                viewContainer.appendChild(listDiv);
+            }
+
+            // Always call Lucide icon update helper to render beautiful icons
+            lucide.createIcons();
+        }
+
+        // Initialize App
+        loadState();
+        updateUI();
+    </script>
+</body>
+</html>
