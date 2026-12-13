@@ -187,12 +187,10 @@ lucide/dist/esm/lucide.mjs:
             content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
             opacity: var(--lens, 0);
             box-shadow:
-                inset 0 0 0 1px rgba(255,255,255,.34),
-                inset 0 1.5px 1px rgba(255,255,255,.45),
-                inset 0 -1px 1px rgba(255,255,255,.18),
-                inset 2px 0 2.5px rgba(80,210,255,.38),
-                inset -2px 0 2.5px rgba(255,100,210,.32),
-                inset 0 2px 3px rgba(120,255,170,.18);
+                inset 0 0 0 .5px rgba(255,255,255,.20),
+                inset 0 1px .5px rgba(255,255,255,.16),
+                inset 1.5px 0 2px rgba(80,210,255,.16),
+                inset -1.5px 0 2px rgba(255,100,210,.13);
         }
         /* Ruhe: dunkle Kapsel · angehoben: klares Glas (Tönung blendet aus) */
         .seg-thumb-bg { position: absolute; inset: 0; border-radius: inherit; background: rgba(0,0,0,.42); opacity: calc(1 - var(--lens, 0)); }
@@ -215,22 +213,93 @@ lucide/dist/esm/lucide.mjs:
 
         /* Gel-Nachschwingen nach dem Loslassen */
         @keyframes jelly {
-            0%   { transform: scale(1.07, 1.05); }
-            28%  { transform: scale(.965, 1.03); }
-            50%  { transform: scale(1.025, .985); }
-            70%  { transform: scale(.992, 1.006); }
-            86%  { transform: scale(1.004, .998); }
-            100% { transform: scale(1, 1); }
+            0.0% { transform: scale(1.0400, 1.0400); }
+            2.5% { transform: scale(1.0512, 1.0176); }
+            5.0% { transform: scale(1.0500, 0.9953); }
+            7.5% { transform: scale(1.0386, 0.9777); }
+            10.0% { transform: scale(1.0212, 0.9676); }
+            12.5% { transform: scale(1.0022, 0.9659); }
+            15.0% { transform: scale(0.9860, 0.9716); }
+            17.5% { transform: scale(0.9755, 0.9821); }
+            20.0% { transform: scale(0.9718, 0.9946); }
+            22.5% { transform: scale(0.9745, 1.0061); }
+            25.0% { transform: scale(0.9821, 1.0143); }
+            27.5% { transform: scale(0.9921, 1.0182); }
+            30.0% { transform: scale(1.0019, 1.0176); }
+            32.5% { transform: scale(1.0097, 1.0134); }
+            35.0% { transform: scale(1.0140, 1.0073); }
+            37.5% { transform: scale(1.0147, 1.0007); }
+            40.0% { transform: scale(1.0122, 0.9952); }
+            42.5% { transform: scale(1.0077, 0.9916); }
+            45.0% { transform: scale(1.0023, 0.9905); }
+            47.5% { transform: scale(0.9975, 0.9915); }
+            50.0% { transform: scale(0.9941, 0.9941); }
+            52.5% { transform: scale(0.9926, 0.9974); }
+            55.0% { transform: scale(0.9929, 1.0007); }
+            57.5% { transform: scale(0.9946, 1.0031); }
+            60.0% { transform: scale(0.9971, 1.0044); }
+            62.5% { transform: scale(0.9997, 1.0046); }
+            65.0% { transform: scale(1.0018, 1.0037); }
+            67.5% { transform: scale(1.0031, 1.0023); }
+            70.0% { transform: scale(1.0035, 1.0007); }
+            72.5% { transform: scale(1.0031, 0.9993); }
+            75.0% { transform: scale(1.0021, 0.9983); }
+            77.5% { transform: scale(1.0009, 0.9980); }
+            80.0% { transform: scale(0.9998, 0.9982); }
+            82.5% { transform: scale(0.9990, 0.9987); }
+            85.0% { transform: scale(0.9987, 0.9993); }
+            87.5% { transform: scale(0.9987, 0.9999); }
+            90.0% { transform: scale(0.9991, 1.0004); }
+            92.5% { transform: scale(0.9995, 1.0006); }
+            95.0% { transform: scale(0.9999, 1.0005); }
+            97.5% { transform: scale(1.0001, 1.0003); }
+            100.0% { transform: scale(1.0000, 1.0000); }
         }
-        .jelly { animation: jelly .62s cubic-bezier(.3, .7, .4, 1) both; }
+        .jelly { animation: jelly .95s linear both; }
         @keyframes jelly-sm {
-            0%   { transform: scale(.9); }
-            35%  { transform: scale(1.06); }
-            60%  { transform: scale(.98); }
-            80%  { transform: scale(1.01); }
-            100% { transform: scale(1); }
+            0.0% { transform: scale(0.9200, 0.9200); }
+            2.5% { transform: scale(0.9326, 0.9326); }
+            5.0% { transform: scale(0.9538, 0.9538); }
+            7.5% { transform: scale(0.9790, 0.9790); }
+            10.0% { transform: scale(1.0036, 1.0036); }
+            12.5% { transform: scale(1.0236, 1.0236); }
+            15.0% { transform: scale(1.0367, 1.0367); }
+            17.5% { transform: scale(1.0419, 1.0419); }
+            20.0% { transform: scale(1.0397, 1.0397); }
+            22.5% { transform: scale(1.0315, 1.0315); }
+            25.0% { transform: scale(1.0196, 1.0196); }
+            27.5% { transform: scale(1.0067, 1.0067); }
+            30.0% { transform: scale(0.9948, 0.9948); }
+            32.5% { transform: scale(0.9857, 0.9857); }
+            35.0% { transform: scale(0.9804, 0.9804); }
+            37.5% { transform: scale(0.9791, 0.9791); }
+            40.0% { transform: scale(0.9814, 0.9814); }
+            42.5% { transform: scale(0.9862, 0.9862); }
+            45.0% { transform: scale(0.9924, 0.9924); }
+            47.5% { transform: scale(0.9986, 0.9986); }
+            50.0% { transform: scale(1.0040, 1.0040); }
+            52.5% { transform: scale(1.0078, 1.0078); }
+            55.0% { transform: scale(1.0096, 1.0096); }
+            57.5% { transform: scale(1.0096, 1.0096); }
+            60.0% { transform: scale(1.0080, 1.0080); }
+            62.5% { transform: scale(1.0055, 1.0055); }
+            65.0% { transform: scale(1.0025, 1.0025); }
+            67.5% { transform: scale(0.9998, 0.9998); }
+            70.0% { transform: scale(0.9977, 0.9977); }
+            72.5% { transform: scale(0.9964, 0.9964); }
+            75.0% { transform: scale(0.9959, 0.9959); }
+            77.5% { transform: scale(0.9963, 0.9963); }
+            80.0% { transform: scale(0.9972, 0.9972); }
+            82.5% { transform: scale(0.9983, 0.9983); }
+            85.0% { transform: scale(0.9994, 0.9994); }
+            87.5% { transform: scale(1.0003, 1.0003); }
+            90.0% { transform: scale(1.0009, 1.0009); }
+            92.5% { transform: scale(1.0010, 1.0010); }
+            95.0% { transform: scale(1.0009, 1.0009); }
+            97.5% { transform: scale(1.0006, 1.0006); }
+            100.0% { transform: scale(1.0000, 1.0000); }
         }
-        .press.jelly { animation: jelly-sm .5s cubic-bezier(.3, .7, .4, 1) both; }
+        .press.jelly { animation: jelly-sm .8s linear both; }
 
         /* ===== Animationen (nur transform/opacity) ===== */
         @keyframes enter { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
@@ -1812,10 +1881,11 @@ lucide/dist/esm/lucide.mjs:
             const order = [1, 2, 3, 4, 'all'];
             const LX = 1.28, LY = 1.5, M = 46;
             const spr = (response, zeta) => { const w = 2 * Math.PI / response; return { k: w * w, c: 2 * zeta * w }; };
-            const XS = spr(0.24, 0.78);   // Position: schnell, minimales Überschwingen
+            const XS = spr(0.30, 0.86);   // Position: zügig, weich ankommen
             const DS = spr(0.10, 1.0);    // Finger folgen
-            const PS = spr(0.30, 0.46);   // Größe: federnd
-            const JS = spr(0.26, 0.24);   // Gel-Verformung: kaum gedämpft → wobbelt
+            const PU = spr(0.30, 0.55);   // Größe beim Anheben: federnd
+            const PD = spr(0.62, 1.0);    // Größe beim Absetzen: kritisch gedämpft → kein Zurückschnappen
+            const JS = spr(0.32, 0.17);   // Gel-Verformung: sehr schwach gedämpft → wobbelt lange
             let track, labels, thumb, lens, plain, shadow, refract;
             let w = 0, h = 0;
             let x = 0, vx = 0, xTo = 0, p = 0, pv = 0, pTo = 0, j = 0, jv = 0, R = 0, RTo = 0, over = 0;
@@ -1841,7 +1911,7 @@ lucide/dist/esm/lucide.mjs:
                 refract.style.clipPath = refract.style.webkitClipPath = `inset(${M}px round ${h / 2}px)`;
                 const f = LiquidOptics.filter(w, h, M, {
                     owner: 'seg', radius: h / 2, bezel: h / 2, curvature: 2.0,
-                    scale: 21, chroma: 0.24, edge: 1.0, lightAngle: 135, ky: 0.38,
+                    scale: 21, chroma: 0.24, edge: 0.4, lightAngle: 135, ky: 0.38,
                 });
                 filterId = f.id;
                 if (filterOn) refract.style.filter = `url(#${filterId})`;
@@ -1851,7 +1921,7 @@ lucide/dist/esm/lucide.mjs:
                 const pc = clamp(p, -0.15, 1.15);
                 const bx = 1 + (LX - 1) * pc, by = 1 + (LY - 1) * pc;
                 const jj = j + over;
-                const sx = Math.max(0.85, bx * (1 + jj)), sy = Math.max(0.85, by * (1 - jj * 0.6));
+                const sx = Math.max(0.75, bx * (1 + jj)), sy = Math.max(0.75, by * (1 - jj * 0.6));
                 const tf = `translate3d(${x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
                 thumb.style.transform = tf;
                 shadow.style.transform = tf;
@@ -1893,11 +1963,12 @@ lucide/dist/esm/lucide.mjs:
                         vx += (XS.k * (xTo - x) - XS.c * vx) * H;
                     }
                     x += vx * H;
+                    const PS = pTo > 0.5 ? PU : PD;
                     pv += (PS.k * (pTo - p) - PS.c * pv) * H; p += pv * H;
                     // Gel: Ziel-Dehnung folgt der Geschwindigkeit; beim Abbremsen schwingt sie über
-                    const jTarget = Math.min(Math.abs(vx) / 2400, 0.3) * clamp(p, 0, 1);
+                    const jTarget = Math.min(Math.abs(vx) / 2400, 0.26) * clamp(p, 0, 1);
                     jv += (JS.k * (jTarget - j) - JS.c * jv) * H; j += jv * H;
-                    R += (RTo - R) * (RTo > R ? 0.06 : 0.035);
+                    R += (RTo - R) * (RTo > R ? 0.06 : 0.02);
                 }
                 // Ablauf nach der Ankunft
                 if (phase === 'travel' && !dragging && Math.abs(xTo - x) < 2 && Math.abs(vx) < 120) {
@@ -1905,19 +1976,19 @@ lucide/dist/esm/lucide.mjs:
                     if (onArrive) { const f = onArrive; onArrive = null; f(); }
                 }
                 if (phase === 'settle') {
-                    if (t - settleT0 > 40) RTo = 0;
-                    if (t - settleT0 > 160) { pTo = 0; phase = null; }
+                    if (t - settleT0 > 60) RTo = 0;
+                    if (t - settleT0 > 200) { pTo = 0; phase = null; }
                 }
                 render();
                 const resting = !dragging && !phase && Math.abs(x - xTo) < 0.1 && Math.abs(vx) < 0.5
-                    && Math.abs(p - pTo) < 0.001 && Math.abs(pv) < 0.01 && Math.abs(j) < 0.0015 && Math.abs(jv) < 0.02
+                    && Math.abs(p - pTo) < 0.001 && Math.abs(pv) < 0.01 && Math.abs(j) < 0.001 && Math.abs(jv) < 0.012
                     && R < 0.002 && over < 0.001;
                 if (resting) { x = xTo; vx = 0; p = pTo; pv = 0; j = jv = 0; R = 0; over = 0; render(); raf = 0; return; }
                 raf = requestAnimationFrame(frame);
             }
             function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
-            function lift() { pTo = 1; RTo = 1; }
+            function lift() { if (p < 0.4) jv -= 2.2; pTo = 1; RTo = 1; }
             function travelTo(idx, cb) {
                 idx = clamp(idx, 0, order.length - 1);
                 lift();
