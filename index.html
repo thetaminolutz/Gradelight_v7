@@ -571,7 +571,7 @@ lucide/dist/esm/lucide.mjs:
                         <input
                             id="import-file"
                             type="file"
-                            accept=".json"
+                            accept=".json,application/json,text/plain"
                             onchange="handleFileChange(event)"
                             class="hidden"
                         />
@@ -1093,14 +1093,33 @@ lucide/dist/esm/lucide.mjs:
             }
         }
 
-        function exportData() {
+        async function exportData() {
+            const dataStr = JSON.stringify(subjects, null, 2);
+            const fileName = "oberstufen_noten_backup_" + new Date().toISOString().slice(0, 10) + ".json";
+
+            // iPhone/iPad (auch als Web App auf dem Home-Bildschirm): Teilen-Menü öffnen,
+            // dort "In Dateien sichern", AirDrop, Mail usw. auswählen.
             try {
-                const dataStr = JSON.stringify(subjects, null, 2);
-                const dataUri = "data:application/json;charset=utf-8," + encodeURIComponent(dataStr);
+                const file = new File([dataStr], fileName, { type: "application/json" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: "Gradelight Backup" });
+                    triggerNotification("Backup geteilt!", "success");
+                    return;
+                }
+            } catch (e) {
+                if (e && e.name === "AbortError") return; // Nutzer hat das Teilen abgebrochen
+            }
+
+            // Desktop-Browser: klassischer Download
+            try {
+                const url = URL.createObjectURL(new Blob([dataStr], { type: "application/json" }));
                 const link = document.createElement("a");
-                link.setAttribute("href", dataUri);
-                link.setAttribute("download", "oberstufen_noten_backup.json");
+                link.href = url;
+                link.download = fileName;
+                document.body.appendChild(link);
                 link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
                 triggerNotification("Backup-Datei erfolgreich exportiert!", "success");
             } catch (e) {
                 triggerNotification("Export fehlgeschlagen.", "error");
