@@ -96,15 +96,6 @@ lucide/dist/esm/lucide.mjs:
             --ease-in-out: cubic-bezier(.65, 0, .35, 1);
         }
 
-        /* Farbiger Hintergrund (statisch) */
-        .ambient-glow-1, .ambient-glow-2, .ambient-glow-3 { position: fixed; border-radius: 50%; z-index: 0; pointer-events: none; }
-        .ambient-glow-1 { width: 70vmax; height: 70vmax; top: -25vmax; right: -25vmax;
-            background: radial-gradient(circle, rgba(16,185,129,.42) 0%, rgba(16,185,129,0) 65%); }
-        .ambient-glow-2 { width: 80vmax; height: 80vmax; bottom: -35vmax; left: -30vmax;
-            background: radial-gradient(circle, rgba(13,148,136,.38) 0%, rgba(13,148,136,0) 65%); }
-        .ambient-glow-3 { width: 50vmax; height: 50vmax; top: 35%; left: 30%;
-            background: radial-gradient(circle, rgba(52,211,153,.16) 0%, rgba(52,211,153,0) 65%); }
-
         /* ===== Liquid Glass – klar, zurückhaltender Rand =====
            Keine backdrop-filter auf Karten/Knöpfen: das Glas ist ohnehin klar,
            und ohne Filter bleibt jede Animation flüssig. */
@@ -179,7 +170,7 @@ lucide/dist/esm/lucide.mjs:
         }
 
         /* ===== Liquid-Glass-Slider (nach iOS-Vorbild) ===== */
-        .seg-bar { background: rgba(255,255,255,.12) !important; box-shadow: inset 0 .5px 0 rgba(255,255,255,.10), 0 8px 24px -12px rgba(0,0,0,.5) !important; }
+        .seg-bar { background: rgba(255,255,255,.14) !important; box-shadow: inset 0 .5px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.07) !important; }
         .seg-bar::before { opacity: .5; }
         .seg-track { position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; cursor: pointer; }
         .seg-labels, .seg-lens { display: grid; grid-template-columns: repeat(5, 1fr); }
@@ -188,22 +179,27 @@ lucide/dist/esm/lucide.mjs:
         .seg-thumb {
             position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; overflow: hidden;
             pointer-events: none; z-index: 2; will-change: transform; transform: translateZ(0);
-            background: rgba(255,255,255,.09);
+            background: transparent;
+            box-shadow: inset 0 0 0 .5px rgba(255,255,255,.10);
         }
         /* Linsen-Rand: wird per --lens (0…1) ein-/ausgeblendet, ohne Neuberechnung */
         .seg-thumb::before {
             content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
             opacity: var(--lens, 0);
             box-shadow:
-                inset 0 0 0 .5px rgba(255,255,255,.16),
-                inset 1px 0 1.5px rgba(90,200,255,.16),
-                inset -1px 0 1.5px rgba(255,110,210,.13);
+                inset 0 0 0 1px rgba(255,255,255,.34),
+                inset 0 1.5px 1px rgba(255,255,255,.45),
+                inset 0 -1px 1px rgba(255,255,255,.18),
+                inset 2px 0 2.5px rgba(80,210,255,.38),
+                inset -2px 0 2.5px rgba(255,100,210,.32),
+                inset 0 2px 3px rgba(120,255,170,.18);
         }
-        .seg-thumb-bg { position: absolute; inset: 0; border-radius: inherit; background: rgba(0,0,0,.55); opacity: var(--lens, 0); }
-        .seg-lens { position: absolute; left: 0; top: 0; will-change: transform; }
+        /* Ruhe: dunkle Kapsel · angehoben: klares Glas (Tönung blendet aus) */
+        .seg-thumb-bg { position: absolute; inset: 0; border-radius: inherit; background: rgba(0,0,0,.42); opacity: calc(1 - var(--lens, 0)); }
+        .seg-lens { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 0 0; }
         .seg-lens .seg-item { color: #34d399; font-weight: 700; }
         .seg-shadow { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; pointer-events: none; z-index: 1;
-            box-shadow: 0 6px 18px rgba(0,0,0,.45); opacity: 0; will-change: transform, opacity; }
+            box-shadow: 0 8px 22px rgba(0,0,0,.6); opacity: 0; will-change: transform, opacity; }
 
         /* Berührung: Licht sammelt sich unter dem Finger ("energizes with light") */
         .glass-pill::after, .glass-tint::after, .liquid-glass-card::after, .seg-bar::after {
@@ -216,6 +212,25 @@ lucide/dist/esm/lucide.mjs:
 
         /* Brechungs-Ebene der Linse (SVG-Displacement wird nur während der Bewegung aktiv) */
         .seg-refract { position: absolute; pointer-events: none; }
+
+        /* Gel-Nachschwingen nach dem Loslassen */
+        @keyframes jelly {
+            0%   { transform: scale(1.07, 1.05); }
+            28%  { transform: scale(.965, 1.03); }
+            50%  { transform: scale(1.025, .985); }
+            70%  { transform: scale(.992, 1.006); }
+            86%  { transform: scale(1.004, .998); }
+            100% { transform: scale(1, 1); }
+        }
+        .jelly { animation: jelly .62s cubic-bezier(.3, .7, .4, 1) both; }
+        @keyframes jelly-sm {
+            0%   { transform: scale(.9); }
+            35%  { transform: scale(1.06); }
+            60%  { transform: scale(.98); }
+            80%  { transform: scale(1.01); }
+            100% { transform: scale(1); }
+        }
+        .press.jelly { animation: jelly-sm .5s cubic-bezier(.3, .7, .4, 1) both; }
 
         /* ===== Animationen (nur transform/opacity) ===== */
         @keyframes enter { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
@@ -267,10 +282,6 @@ lucide/dist/esm/lucide.mjs:
     </style>
 </head>
 <body class="pb-16 selection:bg-[#10B981]/30 selection:text-emerald-200">
-    <!-- Ambient glows -->
-    <div class="ambient-glow-1"></div>
-    <div class="ambient-glow-2"></div>
-    <div class="ambient-glow-3"></div>
 
     <!-- SVG-Filter für Liquid-Glass-Brechung (werden per JS befüllt) -->
     <svg id="lg-defs" aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden"><defs></defs></svg>
@@ -425,7 +436,7 @@ lucide/dist/esm/lucide.mjs:
                         <div class="seg-item" data-sem="all">Gesamt</div>
                     </div>
                     <div id="seg-shadow" class="seg-shadow"></div>
-                    <div id="seg-thumb" class="seg-thumb"><div class="seg-thumb-bg"></div><div id="seg-refract" class="seg-refract"><div id="seg-lens" class="seg-lens"></div></div></div>
+                    <div id="seg-thumb" class="seg-thumb"><div class="seg-thumb-bg"></div><div id="seg-plain" class="seg-lens"></div><div id="seg-refract" class="seg-refract"><div id="seg-lens" class="seg-lens"></div></div></div>
                 </div>
             </div>
         </section>
@@ -1743,7 +1754,7 @@ lucide/dist/esm/lucide.mjs:
                     const al = gx * Lx + gy * Ly;
                     const sv = Math.abs(mag) * (Math.pow(Math.max(0, al), 4) + 0.3 * Math.pow(Math.max(0, -al), 4));
                     sp[i] = sv; if (sv > maxSpec) maxSpec = sv;
-                    rx[i] = -gx * mag; ry[i] = -gy * mag;
+                    rx[i] = -gx * mag; ry[i] = -gy * mag * (o.ky == null ? 1 : o.ky);
                     const m = Math.max(Math.abs(rx[i]), Math.abs(ry[i])); if (m > maxAbs) maxAbs = m;
                 }
                 for (let j = 0; j < N; j++) {
@@ -1792,20 +1803,27 @@ lucide/dist/esm/lucide.mjs:
         })();
 
         // ===== Liquid-Glass-Slider =====
-        // Ablauf wie bei iOS (aus dem Video gemessen): Linse hebt sich (~110 ms), gleitet zum Ziel
-        // (~200–320 ms) und senkt sich sanft (~260 ms). Beim Loslassen nach dem Ziehen übernimmt eine
-        // kritisch gedämpfte Feder (wie SwiftUI .smooth) die Fingergeschwindigkeit.
+        // Nachgebaut nach dem Referenzvideo (60 fps ausgewertet):
+        //  • Drücken: Linse hebt sich federnd (größer als die Leiste), Brechung materialisiert
+        //  • Fahrt: schnell (~90–150 ms), dabei in Bewegungsrichtung gedehnt, in der Höhe gestaucht
+        //  • Ankunft: Linse bleibt kurz groß, Brechung klingt aus, dann schrumpft sie und schwingt nach
+        // Drei SwiftUI-artige Federn (Position, Größe, Gel-Verformung), feste 240-Hz-Schritte.
         const Seg = (() => {
             const order = [1, 2, 3, 4, 'all'];
-            const LENS = 1.2, M = 34;
-            const easeInOut = (k) => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-            const easeOut = (k) => 1 - Math.pow(1 - k, 3);
-            let track, labels, thumb, lens, shadow, refract, bar;
-            let w = 0, h = 0, x = 0, prevX = 0, vel = 0, L = 0, over = 0;
-            let tween = null, spring = null, lensAnim = null, raf = 0, last = 0;
+            const LX = 1.28, LY = 1.5, M = 46;
+            const spr = (response, zeta) => { const w = 2 * Math.PI / response; return { k: w * w, c: 2 * zeta * w }; };
+            const XS = spr(0.24, 0.78);   // Position: schnell, minimales Überschwingen
+            const DS = spr(0.10, 1.0);    // Finger folgen
+            const PS = spr(0.30, 0.46);   // Größe: federnd
+            const JS = spr(0.26, 0.24);   // Gel-Verformung: kaum gedämpft → wobbelt
+            let track, labels, thumb, lens, plain, shadow, refract;
+            let w = 0, h = 0;
+            let x = 0, vx = 0, xTo = 0, p = 0, pv = 0, pTo = 0, j = 0, jv = 0, R = 0, RTo = 0, over = 0;
+            let phase = null, settleT0 = 0, onArrive = null, raf = 0, last = 0;
             let dragging = false, moved = false, downX = 0, grab = 0, dragTarget = 0;
             let lastMask = '', filterId = '', filterOn = false;
 
+            const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
             const idxOf = (sem) => Math.max(0, order.indexOf(sem));
             const maxX = () => w * (order.length - 1);
             const localX = (e) => e.clientX - track.getBoundingClientRect().left;
@@ -1813,34 +1831,43 @@ lucide/dist/esm/lucide.mjs:
             function measure() {
                 const W = labels.offsetWidth;
                 w = W / order.length; h = labels.offsetHeight;
-                lens.style.width = W + 'px'; lens.style.height = h + 'px';
+                lens.style.width = plain.style.width = W + 'px';
+                lens.style.height = plain.style.height = h + 'px';
                 thumb.style.width = shadow.style.width = w + 'px';
                 refract.style.left = refract.style.top = -M + 'px';
                 refract.style.width = (w + 2 * M) + 'px'; refract.style.height = (h + 2 * M) + 'px';
-                lens.style.top = M + 'px';
+                lens.style.top = '0px';
+                // Filter-Ausgabe exakt auf die Linsenform beschneiden (sonst ragen Brechungsreste heraus)
+                refract.style.clipPath = refract.style.webkitClipPath = `inset(${M}px round ${h / 2}px)`;
                 const f = LiquidOptics.filter(w, h, M, {
-                    owner: 'seg', radius: h / 2, bezel: Math.min(h / 2, 20), curvature: 2.4,
-                    scale: 13, chroma: 0.12, edge: 0.6, lightAngle: 135,
+                    owner: 'seg', radius: h / 2, bezel: h / 2, curvature: 2.0,
+                    scale: 21, chroma: 0.24, edge: 1.0, lightAngle: 135, ky: 0.38,
                 });
                 filterId = f.id;
                 if (filterOn) refract.style.filter = `url(#${filterId})`;
             }
 
-            function setLens(to, dur) { lensAnim = { from: L, to, t0: performance.now(), dur }; kick(); }
-
             function render() {
-                const s = 1 + (LENS - 1) * L;
-                const stretch = Math.min(Math.abs(vel) / 9000, 0.1) * L + over;
-                const sx = s * (1 + stretch), sy = s * (1 - stretch * 0.35);
+                const pc = clamp(p, -0.15, 1.15);
+                const bx = 1 + (LX - 1) * pc, by = 1 + (LY - 1) * pc;
+                const jj = j + over;
+                const sx = Math.max(0.85, bx * (1 + jj)), sy = Math.max(0.85, by * (1 - jj * 0.6));
                 const tf = `translate3d(${x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
                 thumb.style.transform = tf;
                 shadow.style.transform = tf;
+                const L = clamp(p, 0, 1);
                 shadow.style.opacity = L.toFixed(3);
                 thumb.style.setProperty('--lens', L.toFixed(3));
-                lens.style.transform = `translate3d(${(M - x).toFixed(2)}px,0,0)`;
-                // Brechung nur, solange die Linse aktiv ist ("materialisiert" mit der Linse)
-                const want = L > 0.02;
+                // Inhalt gleichmäßig vergrößern (Lupe), Gel-Verzerrung der Hülle herausrechnen
+                const mag = 1 + 0.10 * L, cx = x + w / 2;
+                const inner = `scale(${(mag / sx).toFixed(4)},${(mag / sy).toFixed(4)}) translate(${(-cx).toFixed(2)}px,${(-h / 2).toFixed(2)}px)`;
+                plain.style.transform = `translate(${(w / 2).toFixed(2)}px,${(h / 2).toFixed(2)}px) ${inner}`;
+                lens.style.transform = `translate(${(M + w / 2).toFixed(2)}px,${(M + h / 2).toFixed(2)}px) ${inner}`;
+                // Brechung materialisiert/verschwindet über ihre Deckkraft (kein Filter-Neuaufbau)
+                const want = R > 0.01;
                 if (want !== filterOn) { filterOn = want; refract.style.filter = want ? `url(#${filterId})` : 'none'; }
+                refract.style.opacity = R.toFixed(3);
+                plain.style.opacity = (1 - R).toFixed(3);
                 // normale Schrift unter der Linse ausblenden
                 const c = x + w / 2, half = (w * sx) / 2;
                 const l = Math.round(c - half), r = Math.round(c + half);
@@ -1851,111 +1878,117 @@ lucide/dist/esm/lucide.mjs:
             function frame(t) {
                 const dt = Math.max(1, Math.min(50, t - last));
                 last = t;
-                if (dragging && moved) {
-                    // Gummiband: über die Enden hinaus nur mit Widerstand, Linse dehnt sich dabei
-                    let tx = dragTarget, o = 0;
-                    if (tx < 0) { o = -tx; tx = -w * 0.18 * (1 - Math.exp(-o / (w * 0.6))); }
-                    else if (tx > maxX()) { o = tx - maxX(); tx = maxX() + w * 0.18 * (1 - Math.exp(-o / (w * 0.6))); }
-                    over += ((Math.min(o / w, 1) * 0.14) - over) * (1 - Math.exp(-dt / 60));
-                    x += (tx - x) * (1 - Math.exp(-dt / 40));
-                } else {
-                    over += (0 - over) * (1 - Math.exp(-dt / 90));
-                    if (spring) {
-                        // kritisch gedämpfte Feder, feste 1/240-s-Schritte (stabil bei 60/120 Hz)
-                        const H = 1 / 240; let n = Math.max(1, Math.round(dt / 1000 / H));
-                        while (n--) { spring.v += (spring.k * (spring.to - x) - spring.c * spring.v) * H; x += spring.v * H; }
-                        if (Math.abs(spring.to - x) < 0.25 && Math.abs(spring.v) < 8) { x = spring.to; const done = spring.onArrive; spring = null; setLens(0, 260); if (done) done(); }
-                    } else if (tween) {
-                        const k = Math.min(1, (t - tween.t0) / tween.dur);
-                        x = tween.from + (tween.to - tween.from) * easeInOut(k);
-                        if (k >= 1) { const done = tween.onArrive; tween = null; setLens(0, 260); if (done) done(); }
+                const H = 1 / 240;
+                let n = Math.max(1, Math.round(dt / 1000 / H));
+                while (n--) {
+                    if (dragging && moved) {
+                        // Gummiband an den Enden: Widerstand + Dehnung
+                        let tx = dragTarget, o = 0;
+                        if (tx < 0) { o = -tx; tx = -w * 0.2 * (1 - Math.exp(-o / (w * 0.6))); }
+                        else if (tx > maxX()) { o = tx - maxX(); tx = maxX() + w * 0.2 * (1 - Math.exp(-o / (w * 0.6))); }
+                        over += ((Math.min(o / w, 1) * 0.16) - over) * 0.02;
+                        vx += (DS.k * (tx - x) - DS.c * vx) * H;
+                    } else {
+                        over += (0 - over) * 0.015;
+                        vx += (XS.k * (xTo - x) - XS.c * vx) * H;
                     }
+                    x += vx * H;
+                    pv += (PS.k * (pTo - p) - PS.c * pv) * H; p += pv * H;
+                    // Gel: Ziel-Dehnung folgt der Geschwindigkeit; beim Abbremsen schwingt sie über
+                    const jTarget = Math.min(Math.abs(vx) / 2400, 0.3) * clamp(p, 0, 1);
+                    jv += (JS.k * (jTarget - j) - JS.c * jv) * H; j += jv * H;
+                    R += (RTo - R) * (RTo > R ? 0.06 : 0.035);
                 }
-                if (lensAnim) {
-                    const k = Math.min(1, (t - lensAnim.t0) / lensAnim.dur);
-                    L = lensAnim.from + (lensAnim.to - lensAnim.from) * easeOut(k);
-                    if (k >= 1) lensAnim = null;
+                // Ablauf nach der Ankunft
+                if (phase === 'travel' && !dragging && Math.abs(xTo - x) < 2 && Math.abs(vx) < 120) {
+                    phase = 'settle'; settleT0 = t;
+                    if (onArrive) { const f = onArrive; onArrive = null; f(); }
                 }
-                vel += ((x - prevX) / (dt / 1000) - vel) * 0.25;
-                prevX = x;
+                if (phase === 'settle') {
+                    if (t - settleT0 > 40) RTo = 0;
+                    if (t - settleT0 > 160) { pTo = 0; phase = null; }
+                }
                 render();
-                if (dragging || tween || spring || lensAnim || Math.abs(vel) > 2 || over > 0.001) raf = requestAnimationFrame(frame);
-                else { vel = 0; over = 0; raf = 0; render(); }
+                const resting = !dragging && !phase && Math.abs(x - xTo) < 0.1 && Math.abs(vx) < 0.5
+                    && Math.abs(p - pTo) < 0.001 && Math.abs(pv) < 0.01 && Math.abs(j) < 0.0015 && Math.abs(jv) < 0.02
+                    && R < 0.002 && over < 0.001;
+                if (resting) { x = xTo; vx = 0; p = pTo; pv = 0; j = jv = 0; R = 0; over = 0; render(); raf = 0; return; }
+                raf = requestAnimationFrame(frame);
             }
             function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
-            function slideTo(idx, onArrive) {
-                idx = Math.max(0, Math.min(order.length - 1, idx));
-                const to = idx * w, dist = Math.abs(to - x) / w;
-                spring = null;
-                if (L < 0.99 && !lensAnim) setLens(1, 110);
-                tween = { from: x, to, t0: performance.now(), dur: dist < 0.05 ? 1 : 200 + 40 * Math.min(3, dist), onArrive };
+            function lift() { pTo = 1; RTo = 1; }
+            function travelTo(idx, cb) {
+                idx = clamp(idx, 0, order.length - 1);
+                lift();
+                xTo = idx * w; phase = 'travel'; onArrive = cb || null;
                 kick();
             }
-            function flingTo(idx, onArrive) {
-                // nach dem Ziehen: Feder mit Restgeschwindigkeit (response 0.3 s, ohne Überschwingen)
-                idx = Math.max(0, Math.min(order.length - 1, idx));
-                const omega = 2 * Math.PI / 0.3;
-                tween = null;
-                spring = { to: idx * w, v: vel, k: omega * omega, c: 2 * omega, onArrive };
-                kick();
-            }
-            const contentSwitch = (sem) => () => { if (sem !== currentSemester) requestAnimationFrame(() => switchSemester(sem)); };
+            const contentSwitch = (idx) => () => {
+                const sem = order[clamp(idx, 0, order.length - 1)];
+                if (sem !== currentSemester) requestAnimationFrame(() => switchSemester(sem));
+            };
 
             function init() {
                 track = document.getElementById('seg-track');
                 labels = document.getElementById('seg-labels');
                 thumb = document.getElementById('seg-thumb');
                 lens = document.getElementById('seg-lens');
+                plain = document.getElementById('seg-plain');
                 shadow = document.getElementById('seg-shadow');
                 refract = document.getElementById('seg-refract');
-                bar = track.closest('.seg-bar');
-                lens.innerHTML = labels.innerHTML;
+                lens.innerHTML = plain.innerHTML = labels.innerHTML;
                 measure();
-                x = prevX = idxOf(currentSemester) * w;
+                x = xTo = idxOf(currentSemester) * w;
                 render();
 
                 track.addEventListener('pointerdown', (e) => {
                     if (e.button !== undefined && e.button > 0) return;
-                    dragging = true; moved = false;
+                    dragging = true; moved = false; phase = null;
                     downX = localX(e);
                     grab = (downX >= x && downX <= x + w) ? downX - x : w / 2;
                     dragTarget = x;
                     try { track.setPointerCapture(e.pointerId); } catch (_) {}
-                    setLens(1, 110);
+                    lift(); kick();
                 });
                 track.addEventListener('pointermove', (e) => {
                     if (!dragging) return;
                     const lx = localX(e);
-                    if (!moved && Math.abs(lx - downX) > 6) { moved = true; tween = null; spring = null; }
+                    if (!moved && Math.abs(lx - downX) > 6) moved = true;
                     if (moved) { dragTarget = lx - grab; kick(); }
                 });
                 const end = (e, cancelled) => {
                     if (!dragging) return;
                     dragging = false;
-                    if (cancelled) { slideTo(idxOf(currentSemester)); return; }
-                    if (moved) {
-                        // Ziel: wo die Linse ist, leicht in Wurfrichtung vorausgeschätzt
-                        const idx = Math.round((x + vel * 0.08) / w);
-                        flingTo(idx, contentSwitch(order[Math.max(0, Math.min(order.length - 1, idx))]));
-                    } else {
-                        const idx = Math.floor(localX(e) / w);
-                        slideTo(idx, contentSwitch(order[Math.max(0, Math.min(order.length - 1, idx))]));
-                    }
+                    if (cancelled) { travelTo(idxOf(currentSemester)); return; }
+                    const idx = moved ? Math.round((x + vx * 0.07) / w) : Math.floor(localX(e) / w);
+                    travelTo(idx, contentSwitch(idx));
                 };
                 track.addEventListener('pointerup', (e) => end(e, false));
                 track.addEventListener('pointercancel', (e) => end(e, true));
-                window.addEventListener('resize', () => { measure(); x = prevX = idxOf(currentSemester) * w; render(); });
+                window.addEventListener('resize', () => { measure(); x = xTo = idxOf(currentSemester) * w; render(); });
             }
 
             function go(sem) {
                 if (!track) return;
                 const to = idxOf(sem) * w;
-                if (Math.abs(to - x) < 1 && !tween && !spring) return;
-                if ((tween && Math.abs(tween.to - to) < 1) || (spring && Math.abs(spring.to - to) < 1)) return;
-                slideTo(idxOf(sem));
+                if (Math.abs(to - xTo) < 1) return;   // schon unterwegs/da
+                travelTo(idxOf(sem));
             }
             return { init, go };
+        })();
+
+        // ===== Gel-Nachschwingen für Glas-Knöpfe =====
+        (() => {
+            const SEL = '.glass-pill, .glass-tint, .press';
+            document.addEventListener('pointerup', (e) => {
+                const el = e.target.closest(SEL);
+                if (!el || reduceMotion) return;
+                el.classList.remove('jelly'); void el.offsetWidth; el.classList.add('jelly');
+            }, { passive: true });
+            document.addEventListener('animationend', (e) => {
+                if (e.animationName === 'jelly' || e.animationName === 'jelly-sm') e.target.classList.remove('jelly');
+            });
         })();
 
         // ===== Licht unter dem Finger (alle Glas-Elemente) =====
