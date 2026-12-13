@@ -207,15 +207,8 @@ lucide/dist/esm/lucide.mjs:
         .seg-bar::after { z-index: 1; }
         .lit::after { opacity: 1 !important; transition-duration: .1s !important; }
 
-        /* Brechungs-Ebene der Linse (SVG-Displacement wird nur während der Bewegung aktiv) */
-        .seg-refract { position: absolute; pointer-events: none; background: #000; }
-        /* Kopie der Leiste in der Linse: ihre Kanten werden am Linsenrand mitgebrochen (wie bei iOS) */
-        .seg-bar-copy { position: absolute; left: -6px; right: -6px; top: -6px; bottom: -6px; border-radius: 999px; z-index: -1;
-            background: rgba(255,255,255,.14); box-shadow: inset 0 .5px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.08); }
-        .seg-bar-copy::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
-            background: radial-gradient(140px circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.16), rgba(255,255,255,.05) 45%, rgba(255,255,255,0) 72%);
-            opacity: 0; transition: opacity .5s var(--ease-out); }
-        .seg-bar.lit .seg-bar-copy::after { opacity: 1; transition-duration: .1s; }
+        /* WebGL-Linse (zeichnet Linse, Brechung und Schatten auf der Grafikkarte) */
+        .seg-gl { position: absolute; pointer-events: none; z-index: 2; display: none; }
 
         /* Gel-Nachschwingen nach dem Loslassen */
         @keyframes jelly {
@@ -375,7 +368,6 @@ lucide/dist/esm/lucide.mjs:
 <body class="pb-16 selection:bg-[#10B981]/30 selection:text-emerald-200">
 
     <!-- SVG-Filter für Liquid-Glass-Brechung (werden per JS befüllt) -->
-    <svg id="lg-defs" aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden"><defs></defs></svg>
 
     <!-- Toast Notification Overlay -->
     <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -527,7 +519,8 @@ lucide/dist/esm/lucide.mjs:
                         <div class="seg-item" data-sem="all">Gesamt</div>
                     </div>
                     <div id="seg-shadow" class="seg-shadow"></div>
-                    <div id="seg-thumb" class="seg-thumb"><div class="seg-thumb-bg"></div><div id="seg-plain" class="seg-lens"></div><div id="seg-refract" class="seg-refract"><div id="seg-lens" class="seg-lens"></div></div></div>
+                    <div id="seg-thumb" class="seg-thumb"><div class="seg-thumb-bg"></div><div id="seg-plain" class="seg-lens"></div></div>
+                    <canvas id="seg-gl" class="seg-gl" aria-hidden="true"></canvas>
                 </div>
             </div>
         </section>
@@ -835,17 +828,25 @@ lucide/dist/esm/lucide.mjs:
         const prevOralCounts = {}, prevSA = {}; // für Pop-Animation neuer Noten
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+        let iconsReady = false;
+        // Zahl als eigener Textknoten: pro Frame nur Text tauschen statt HTML neu zu bauen
+        function setNumText(el, txt, suffix) {
+            if (el._suf !== suffix || !el._tn || el._tn.parentNode !== el) {
+                el.innerHTML = suffix; el._suf = suffix;
+                el._tn = document.createTextNode(txt); el.insertBefore(el._tn, el.firstChild);
+            } else el._tn.nodeValue = txt;
+        }
         // Zahlen weich hochzählen
         function animateNum(el, to, dec, suffix = '') {
             if (to === null || to === undefined) { cancelAnimationFrame(el._raf); el._v = undefined; el.textContent = '—'; return; }
             const from = typeof el._v === 'number' ? el._v : 0;
             el._v = to;
             cancelAnimationFrame(el._raf);
-            if (reduceMotion || from === to) { el.innerHTML = to.toFixed(dec) + suffix; return; }
+            if (reduceMotion || from === to) { setNumText(el, to.toFixed(dec), suffix); return; }
             const t0 = performance.now(), dur = 550;
             const step = (t) => {
                 const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-                el.innerHTML = (from + (to - from) * e).toFixed(dec) + suffix;
+                setNumText(el, (from + (to - from) * e).toFixed(dec), suffix);
                 if (k < 1) el._raf = requestAnimationFrame(step);
             };
             el._raf = requestAnimationFrame(step);
@@ -1803,144 +1804,200 @@ lucide/dist/esm/lucide.mjs:
                 viewContainer.appendChild(listDiv);
             }
 
-            // Always call Lucide icon update helper to render beautiful icons
-            lucide.createIcons();
+            // Icons: beim ersten Mal das ganze Dokument, danach nur die neu gezeichnete Liste (spart Rechenzeit)
+            lucide.createIcons(iconsReady ? { root: viewContainer } : undefined);
+            iconsReady = true;
             animateEnter = false;
         }
 
-        // ===== Liquid-Glass-Optik =====
-        // Höhenfeld-Modell: Abstand zum Rand (SDF eines abgerundeten Rechtecks) → Squircle-Profil
-        // der Glaskante → Steigung = Stärke der Brechung, Richtung = Oberflächennormale (nach innen,
-        // konvex = vergrößernd). Kodiert als Displacement-Map (R = x, G = y, 128 = neutral).
-        // Glanz: dort, wo die Kante steil ist und ihre Normale zum Licht (oben links) zeigt.
-        const LiquidOptics = (() => {
-            let seq = 0;
-            const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-            function sdfRoundRect(px, py, hw, hh, r) {
-                const qx = Math.abs(px) - hw + r, qy = Math.abs(py) - hh + r;
-                return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r;
-            }
-            // Erzeugt Displacement- und Glanz-Bild für eine Glasform W×H (+ Rand M)
-            function maps(W, H, M, o) {
-                const OW = Math.round(W + 2 * M), OH = Math.round(H + 2 * M);
-                const hw = W / 2, hh = H / 2, r = Math.min(o.radius, hw, hh);
-                const bezel = Math.max(1, o.bezel), k = o.curvature;
-                const profile = (t) => { t = clamp(t, 0, 1); return Math.pow(1 - Math.pow(1 - t, k), 1 / k); };
-                const dpp = 0.5 / bezel;
-                const la = o.lightAngle * Math.PI / 180, Lx = Math.cos(la), Ly = -Math.sin(la);
-                const cv = document.createElement('canvas'); cv.width = OW; cv.height = OH;
-                const sc = document.createElement('canvas'); sc.width = OW; sc.height = OH;
-                const ctx = cv.getContext('2d'), sctx = sc.getContext('2d');
-                const img = ctx.createImageData(OW, OH), simg = sctx.createImageData(OW, OH);
-                const N = OW * OH, rx = new Float32Array(N), ry = new Float32Array(N), sp = new Float32Array(N);
-                let maxAbs = 1e-6, maxSpec = 1e-6, i = 0;
-                for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++, i++) {
-                    const px = x + 0.5 - OW / 2, py = y + 0.5 - OH / 2;
-                    const d = sdfRoundRect(px, py, hw, hh, r), din = -d;
-                    let mag = 0;
-                    if (din >= 0 && din <= bezel) { const t = din / bezel; mag = (profile(t + dpp) - profile(t - dpp)) / (2 * dpp); }
-                    let gx = sdfRoundRect(px + .75, py, hw, hh, r) - sdfRoundRect(px - .75, py, hw, hh, r);
-                    let gy = sdfRoundRect(px, py + .75, hw, hh, r) - sdfRoundRect(px, py - .75, hw, hh, r);
-                    const gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;
-                    const al = gx * Lx + gy * Ly;
-                    const sv = Math.abs(mag) * (Math.pow(Math.max(0, al), 4) + 0.3 * Math.pow(Math.max(0, -al), 4));
-                    sp[i] = sv; if (sv > maxSpec) maxSpec = sv;
-                    // dir = +1: Rand holt Bild von außerhalb der Form herein (wie iOS), -1: Lupe nach innen
-                    const dir = o.dir == null ? -1 : o.dir;
-                    rx[i] = dir * gx * mag; ry[i] = dir * gy * mag * (o.ky == null ? 1 : o.ky);
-                    const m = Math.max(Math.abs(rx[i]), Math.abs(ry[i])); if (m > maxAbs) maxAbs = m;
-                }
-                for (let j = 0; j < N; j++) {
-                    img.data[j * 4] = clamp(rx[j] / maxAbs * .5 + .5, 0, 1) * 255;
-                    img.data[j * 4 + 1] = clamp(ry[j] / maxAbs * .5 + .5, 0, 1) * 255;
-                    img.data[j * 4 + 2] = 128; img.data[j * 4 + 3] = 255;
-                    const a = clamp(Math.pow(sp[j] / maxSpec, .9) * o.edge, 0, 1);
-                    simg.data[j * 4] = simg.data[j * 4 + 1] = simg.data[j * 4 + 2] = 255; simg.data[j * 4 + 3] = a * 255;
-                }
-                ctx.putImageData(img, 0, 0); sctx.putImageData(simg, 0, 0);
-                return { OW, OH, disp: cv.toDataURL(), spec: sc.toDataURL() };
-            }
-            // Baut einen SVG-Filter (neue ID bei jedem Aufbau: Safari cached Filter-Ausgaben pro ID)
-            function filter(W, H, M, o) {
-                const mp = maps(W, H, M, o);
-                const id = 'lg' + (++seq);
-                const base = 2 * o.scale, c = o.chroma;
-                const keep = (ch) => ['1 0 0 0 0', '0 1 0 0 0', '0 0 1 0 0'].map((row, n) => n === ch ? row : '0 0 0 0 0').concat(['0 0 0 1 0']).join(' ');
-                const svgNS = 'http://www.w3.org/2000/svg';
-                const f = document.createElementNS(svgNS, 'filter');
-                f.setAttribute('id', id);
-                f.setAttribute('x', '0'); f.setAttribute('y', '0'); f.setAttribute('width', '100%'); f.setAttribute('height', '100%');
-                f.setAttribute('color-interpolation-filters', 'sRGB');
-                f.innerHTML =
-                    `<feFlood flood-color="rgb(128,128,128)" result="neutral"/>` +
-                    `<feImage x="0" y="0" width="${mp.OW}" height="${mp.OH}" preserveAspectRatio="none" href="${mp.disp}" result="raw"/>` +
-                    `<feComposite in="raw" in2="neutral" operator="over" result="map"/>` +
-                    `<feDisplacementMap in="SourceGraphic" in2="map" scale="${(base * (1 + c)).toFixed(2)}" xChannelSelector="R" yChannelSelector="G" result="dr"/>` +
-                    `<feColorMatrix in="dr" type="matrix" values="${keep(0)}" result="cr"/>` +
-                    `<feDisplacementMap in="SourceGraphic" in2="map" scale="${base.toFixed(2)}" xChannelSelector="R" yChannelSelector="G" result="dg"/>` +
-                    `<feColorMatrix in="dg" type="matrix" values="${keep(1)}" result="cg"/>` +
-                    `<feDisplacementMap in="SourceGraphic" in2="map" scale="${(base * (1 - c)).toFixed(2)}" xChannelSelector="R" yChannelSelector="G" result="db"/>` +
-                    `<feColorMatrix in="db" type="matrix" values="${keep(2)}" result="cb"/>` +
-                    `<feBlend in="cr" in2="cg" mode="screen" result="rg"/>` +
-                    `<feBlend in="rg" in2="cb" mode="screen" result="rgb"/>` +
-                    (o.edge > 0   // Glanzlicht nur, wenn gewünscht (sonst spart das einen Filterschritt)
-                        ? `<feImage x="0" y="0" width="${mp.OW}" height="${mp.OH}" preserveAspectRatio="none" href="${mp.spec}" result="spec"/>` +
-                          `<feBlend in="spec" in2="rgb" mode="screen"/>`
-                        : '');
-                f.querySelectorAll('feImage').forEach((fe) => fe.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', fe.getAttribute('href')));
-                const defs = document.querySelector('#lg-defs defs');
-                defs.querySelectorAll('filter[data-owner="' + o.owner + '"]').forEach((old) => old.remove());
-                f.setAttribute('data-owner', o.owner);
-                defs.appendChild(f);
-                return { id, OW: mp.OW, OH: mp.OH };
-            }
-            return { filter };
-        })();
-
         // ===== Liquid-Glass-Slider =====
-        // Nachgebaut nach dem Referenzvideo (60 fps ausgewertet):
-        //  • Drücken: Linse hebt sich federnd (größer als die Leiste), Brechung materialisiert
-        //  • Fahrt: schnell (~90–150 ms), dabei in Bewegungsrichtung gedehnt, in der Höhe gestaucht
-        //  • Ankunft: Linse bleibt kurz groß, Brechung klingt aus, dann schrumpft sie und schwingt nach
-        // Drei SwiftUI-artige Federn (Position, Größe, Gel-Verformung), feste 240-Hz-Schritte.
+        // Nachgebaut nach dem iOS-Referenzvideo:
+        //  • Drücken: Linse hebt sich federnd (größer als die Leiste), Brechung erscheint
+        //  • Fahrt: in Bewegungsrichtung gedehnt; schon beim Abbremsen beginnt sie, langsam zu schrumpfen
+        //  • kein Anhalten: Größe gleitet kritisch gedämpft zurück, die Gel-Verformung schwingt träge aus
+        // Gezeichnet per WebGL auf der Grafikkarte: der Linsenrand biegt das Bild von außerhalb herein
+        // (dunkles Band oben/unten, gequetschte Nachbarschrift, Farbsaum). Ohne WebGL: DOM-Linse ohne Brechung.
         const Seg = (() => {
             const order = [1, 2, 3, 4, 'all'];
-            const LX = 1.28, LY = 1.5, M = 46;
+            const LX = 1.28, LY = 1.5, PAD = 6;
             const spr = (response, zeta) => { const w = 2 * Math.PI / response; return { k: w * w, c: 2 * zeta * w }; };
-            const XS = spr(0.30, 0.86);   // Position: zügig, weich ankommen
+            const XS = spr(0.38, 0.9);    // Position: ruhig, ohne Überschwingen
             const DS = spr(0.10, 1.0);    // Finger folgen
-            const PU = spr(0.30, 0.55);   // Größe beim Anheben: federnd
-            const PD = spr(0.62, 1.0);    // Größe beim Absetzen: kritisch gedämpft → kein Zurückschnappen
-            const JS = spr(0.62, 0.16);   // Gel-Verformung: langsam und schwach gedämpft → träges, langes Wobbeln
-            let track, labels, thumb, lens, plain, shadow, refract;
-            let w = 0, h = 0;
+            const PU = spr(0.30, 0.6);    // Größe beim Anheben: leicht federnd
+            const PD = spr(0.75, 1.0);    // Größe beim Absetzen: langsam, kritisch gedämpft
+            const JS = spr(0.62, 0.22);   // Gel-Verformung: träge Schwingung
+            let track, labels, thumb, plain, shadow, cv, G = null;
+            let w = 0, h = 0, W = 0, ml = 0, mr = 0, dpr = 1;
+            const MY = 40;
             let x = 0, vx = 0, xTo = 0, p = 0, pv = 0, pTo = 0, j = 0, jv = 0, R = 0, RTo = 0, over = 0;
-            let phase = null, settleT0 = 0, onArrive = null, raf = 0, last = 0;
+            let glow = 0, glowTo = 0, gx = 0, gy = 0;
+            let phase = null, t0 = 0, dist0 = 0, raf = 0, last = 0;
             let dragging = false, moved = false, downX = 0, grab = 0, dragTarget = 0;
-            let lastMask = '', filterId = '', filterOn = false;
+            let lastMask = '';
 
             const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
             const idxOf = (sem) => Math.max(0, order.indexOf(sem));
             const maxX = () => w * (order.length - 1);
             const localX = (e) => e.clientX - track.getBoundingClientRect().left;
 
-            function measure() {
-                const W = labels.offsetWidth;
-                w = W / order.length; h = labels.offsetHeight;
-                lens.style.width = plain.style.width = W + 'px';
-                lens.style.height = plain.style.height = h + 'px';
-                thumb.style.width = shadow.style.width = w + 'px';
-                refract.style.left = refract.style.top = -M + 'px';
-                refract.style.width = (w + 2 * M) + 'px'; refract.style.height = (h + 2 * M) + 'px';
-                lens.style.top = '0px';
-                // Filter-Ausgabe exakt auf die Linsenform beschneiden (sonst ragen Brechungsreste heraus)
-                refract.style.clipPath = refract.style.webkitClipPath = `inset(${M}px round ${h / 2}px)`;
-                const f = LiquidOptics.filter(w, h, M, {
-                    owner: 'seg', radius: h / 2, bezel: h * 0.4, curvature: 2.0,
-                    scale: 31, chroma: 0.22, edge: 0, lightAngle: 135, ky: 1, dir: 1,
+            // ---------- WebGL-Linse ----------
+            const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.0,1.0);}';
+            const FS = `precision highp float;
+uniform sampler2D uBg; uniform sampler2D uTx;
+uniform vec2 uRes; uniform float uDpr; uniform vec2 uC; uniform vec2 uHalf;
+uniform float uMag; uniform float uR; uniform float uL; uniform float uBezel; uniform float uDisp; uniform float uChroma;
+uniform vec3 uGlow;
+float sdPill(vec2 q, vec2 b) { float r = min(b.x, b.y); vec2 d = abs(q) - b + r; return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r; }
+vec2 uv(vec2 c) { return c * uDpr / uRes; }
+void main() {
+  vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;
+  vec2 q = fc - uC;
+  float d = sdPill(q, uHalf);
+  float sh = 0.55 * uL * (1.0 - smoothstep(-12.0, 24.0, sdPill(q - vec2(0.0, 8.0), uHalf)));
+  float a = clamp(0.5 - d * uDpr, 0.0, 1.0);
+  if (a <= 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, sh); return; }
+  float din = max(-d, 0.0);
+  vec2 e = vec2(0.5, 0.0);
+  vec2 n = vec2(sdPill(q + e.xy, uHalf) - sdPill(q - e.xy, uHalf), sdPill(q + e.yx, uHalf) - sdPill(q - e.yx, uHalf));
+  n /= max(length(n), 1e-5);
+  float u = 1.0 - clamp(din / uBezel, 0.0, 1.0);
+  float g = min(u / sqrt(max(1.0 - u * u, 1e-4)) / 4.1, 1.0);
+  vec2 off = n * (uDisp * g * uR);
+  vec2 base = uC + q / uMag;
+  vec2 pr = base + off * (1.0 + uChroma); vec2 pg = base + off; vec2 pb = base + off * (1.0 - uChroma);
+  vec3 bg = vec3(texture2D(uBg, uv(pr)).r, texture2D(uBg, uv(pg)).g, texture2D(uBg, uv(pb)).b);
+  vec3 tx = vec3(texture2D(uTx, uv(pr)).r, texture2D(uTx, uv(pg)).r, texture2D(uTx, uv(pb)).r);
+  bg += uGlow.z * 0.16 * (1.0 - smoothstep(0.0, 100.0, length(base - uGlow.xy)));
+  bg *= mix(0.58, 1.0, uL);
+  vec3 col = mix(bg, vec3(0.204, 0.827, 0.600), tx);
+  float rim = 1.0 - smoothstep(0.0, 1.0, din);
+  col = mix(col, vec3(1.0), rim * mix(0.10, 0.14, uL));
+  float fr = (1.0 - smoothstep(0.0, 3.0, din)) * uL;
+  col += fr * (max(-n.x, 0.0) * vec3(0.06, 0.16, 0.20) + max(n.x, 0.0) * vec3(0.17, 0.066, 0.14));
+  gl_FragColor = vec4(col * a, a) + vec4(0.0, 0.0, 0.0, sh) * (1.0 - a);
+}`;
+            function setupGL() {
+                let gl = null;
+                try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false }); } catch (_) {}
+                if (!gl) return null;
+                const sh = (type, src) => {
+                    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+                    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return null; }
+                    return s;
+                };
+                const v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, FS);
+                if (!v || !f) return null;
+                const prog = gl.createProgram();
+                gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+                if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+                gl.useProgram(prog);
+                gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+                const al = gl.getAttribLocation(prog, 'a');
+                gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
+                const tex = (unit) => {
+                    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                    return t;
+                };
+                const tBg = tex(0), tTx = tex(1);
+                const U = {};
+                ['uBg', 'uTx', 'uRes', 'uDpr', 'uC', 'uHalf', 'uMag', 'uR', 'uL', 'uBezel', 'uDisp', 'uChroma', 'uGlow']
+                    .forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+                gl.uniform1i(U.uBg, 0); gl.uniform1i(U.uTx, 1);
+                gl.uniform1f(U.uChroma, 0.22);
+                cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); G = null; useGL(false); measure(); render(); });
+                return { gl, U, tBg, tTx };
+            }
+            function useGL(on) {
+                cv.style.display = on ? 'block' : 'none';
+                thumb.style.display = shadow.style.display = on ? 'none' : '';
+                if (on) { labels.style.webkitMaskImage = labels.style.maskImage = ''; lastMask = ''; }
+            }
+            function rr(c, x0, y0, ww, hh, r) {
+                c.beginPath(); c.moveTo(x0 + r, y0);
+                c.arcTo(x0 + ww, y0, x0 + ww, y0 + hh, r); c.arcTo(x0 + ww, y0 + hh, x0, y0 + hh, r);
+                c.arcTo(x0, y0 + hh, x0, y0, r); c.arcTo(x0, y0, x0 + ww, y0, r); c.closePath();
+            }
+            // Was unter der Linse liegt, einmal als Bild: Schwarz + Leiste, und die Schrift als Deckungsmaske
+            function paintSources() {
+                const gl = G.gl;
+                const CW = W + ml + mr, CH = h + 2 * MY;
+                const pw = Math.max(1, Math.round(CW * dpr)), ph = Math.max(1, Math.round(CH * dpr));
+                cv.width = pw; cv.height = ph;
+                cv.style.left = -ml + 'px'; cv.style.top = -MY + 'px';
+                cv.style.width = CW + 'px'; cv.style.height = CH + 'px';
+                const mk = () => {
+                    const c = document.createElement('canvas'); c.width = pw; c.height = ph;
+                    const g2 = c.getContext('2d'); g2.scale(pw / CW, ph / CH);
+                    g2.fillStyle = '#000'; g2.fillRect(0, 0, CW, CH);
+                    return [c, g2];
+                };
+                const [cb, b] = mk();
+                const bh = h + 2 * PAD;
+                rr(b, ml - PAD, MY - PAD, W + 2 * PAD, bh, bh / 2); b.fillStyle = 'rgb(36,36,36)'; b.fill();
+                rr(b, ml - PAD + 0.5, MY - PAD + 0.5, W + 2 * PAD - 1, bh - 1, (bh - 1) / 2);
+                b.strokeStyle = 'rgba(255,255,255,.09)'; b.lineWidth = 1; b.stroke();
+                const [ct, t] = mk();
+                t.fillStyle = '#fff'; t.textAlign = 'center';
+                const tr = track.getBoundingClientRect();
+                labels.querySelectorAll('.seg-item').forEach((it) => {
+                    const r = it.getBoundingClientRect(), cs = getComputedStyle(it);
+                    const txt = it.innerText.replace(/[\s\u00a0]+/g, ' ').trim();
+                    t.font = `700 ${cs.fontSize} ${cs.fontFamily}`;
+                    t.textBaseline = 'alphabetic';
+                    const m = t.measureText(txt);
+                    const cx = ml + r.left - tr.left + r.width / 2, cy = MY + r.top - tr.top + r.height / 2;
+                    if (m.fontBoundingBoxAscent) t.fillText(txt, cx, cy + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
+                    else { t.textBaseline = 'middle'; t.fillText(txt, cx, cy); }
                 });
-                filterId = f.id;
-                if (filterOn) refract.style.filter = `url(#${filterId})`;
+                const up = (unit, tx, c) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); };
+                up(0, G.tBg, cb); up(1, G.tTx, ct);
+                gl.viewport(0, 0, pw, ph);
+                gl.uniform2f(G.U.uRes, pw, ph); gl.uniform1f(G.U.uDpr, pw / CW);
+            }
+            function drawGL(sx, sy, L) {
+                const { gl, U } = G;
+                const hw = w / 2 * sx, hh = h / 2 * sy, s = Math.sqrt(sx * sy);
+                const cx = ml + x + w / 2, cy = MY + h / 2, k = cv.width / (W + ml + mr);
+                gl.disable(gl.SCISSOR_TEST);
+                gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+                // nur den Bereich um die Linse rechnen
+                const x0 = clamp(Math.floor((cx - hw - 36) * k), 0, cv.width), x1 = clamp(Math.ceil((cx + hw + 36) * k), 0, cv.width);
+                const y0 = clamp(Math.floor((cy - hh - 36) * k), 0, cv.height), y1 = clamp(Math.ceil((cy + hh + 44) * k), 0, cv.height);
+                gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, cv.height - y1, x1 - x0, y1 - y0);
+                gl.uniform2f(U.uC, cx, cy); gl.uniform2f(U.uHalf, hw, hh);
+                gl.uniform1f(U.uMag, 1 + 0.10 * L); gl.uniform1f(U.uR, R); gl.uniform1f(U.uL, L);
+                gl.uniform1f(U.uBezel, 0.4 * h * s); gl.uniform1f(U.uDisp, 31 * s);
+                gl.uniform3f(U.uGlow, gx, gy, glow);
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
+            }
+
+            // ---------- DOM-Ersatz (ohne WebGL) ----------
+            function renderDOM(sx, sy, L) {
+                const tf = `translate3d(${x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+                thumb.style.transform = tf; shadow.style.transform = tf;
+                shadow.style.opacity = L.toFixed(3);
+                thumb.style.setProperty('--lens', L.toFixed(3));
+                const mag = 1 + 0.10 * L, cx = x + w / 2;
+                plain.style.transform = `translate(${(w / 2).toFixed(2)}px,${(h / 2).toFixed(2)}px) scale(${(mag / sx).toFixed(4)},${(mag / sy).toFixed(4)}) translate(${(-cx).toFixed(2)}px,${(-h / 2).toFixed(2)}px)`;
+                const half = (w * sx) / 2, l = Math.round(cx - half), r = Math.round(cx + half);
+                const m = `linear-gradient(90deg,#000 ${l}px,transparent ${l}px,transparent ${r}px,#000 ${r}px)`;
+                if (m !== lastMask) { lastMask = m; labels.style.webkitMaskImage = m; labels.style.maskImage = m; }
+            }
+
+            function measure() {
+                W = labels.offsetWidth; w = W / order.length; h = labels.offsetHeight;
+                plain.style.width = W + 'px'; plain.style.height = h + 'px';
+                thumb.style.width = shadow.style.width = w + 'px';
+                if (!G) return;
+                // Überstand der Linse links/rechts, aber nie über den Bildschirmrand hinaus
+                const r = track.getBoundingClientRect(), want = Math.ceil(w * 0.55) + 30;
+                ml = clamp(Math.floor(r.left), 0, want);
+                mr = clamp(Math.floor(document.documentElement.clientWidth - r.right), 0, want);
+                dpr = Math.min(window.devicePixelRatio || 1, 3);
+                paintSources();
             }
 
             function render() {
@@ -1948,32 +2005,14 @@ lucide/dist/esm/lucide.mjs:
                 const bx = 1 + (LX - 1) * pc, by = 1 + (LY - 1) * pc;
                 const jj = j + over;
                 const sx = Math.max(0.75, bx * (1 + jj)), sy = Math.max(0.75, by * (1 - jj * 0.6));
-                const tf = `translate3d(${x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
-                thumb.style.transform = tf;
-                shadow.style.transform = tf;
                 const L = clamp(p, 0, 1);
-                shadow.style.opacity = L.toFixed(3);
-                thumb.style.setProperty('--lens', L.toFixed(3));
-                // Inhalt gleichmäßig vergrößern (Lupe), Gel-Verzerrung der Hülle herausrechnen
-                const mag = 1 + 0.10 * L, cx = x + w / 2;
-                const inner = `scale(${(mag / sx).toFixed(4)},${(mag / sy).toFixed(4)}) translate(${(-cx).toFixed(2)}px,${(-h / 2).toFixed(2)}px)`;
-                plain.style.transform = `translate(${(w / 2).toFixed(2)}px,${(h / 2).toFixed(2)}px) ${inner}`;
-                lens.style.transform = `translate(${(M + w / 2).toFixed(2)}px,${(M + h / 2).toFixed(2)}px) ${inner}`;
-                // Brechung materialisiert/verschwindet über ihre Deckkraft (kein Filter-Neuaufbau)
-                const want = R > 0.01;
-                if (want !== filterOn) { filterOn = want; refract.style.filter = want ? `url(#${filterId})` : 'none'; }
-                refract.style.opacity = R.toFixed(3);
-                plain.style.opacity = (1 - R).toFixed(3);
-                // normale Schrift unter der Linse ausblenden
-                const c = x + w / 2, half = (w * sx) / 2;
-                const l = Math.round(c - half), r = Math.round(c + half);
-                const m = `linear-gradient(90deg,#000 ${l}px,transparent ${l}px,transparent ${r}px,#000 ${r}px)`;
-                if (m !== lastMask) { lastMask = m; labels.style.webkitMaskImage = m; labels.style.maskImage = m; }
+                if (G) drawGL(sx, sy, L); else renderDOM(sx, sy, L);
             }
 
             function frame(t) {
-                const dt = Math.max(1, Math.min(50, t - last));
-                last = t;
+                let dt = t - last; last = t;
+                if (!(dt > 0)) dt = 1;
+                if (dt > 34) dt = 1000 / 60;   // nach einer Rechenpause weich weiterlaufen statt zu springen
                 const H = 1 / 240;
                 let n = Math.max(1, Math.round(dt / 1000 / H));
                 while (n--) {
@@ -1991,76 +2030,76 @@ lucide/dist/esm/lucide.mjs:
                     x += vx * H;
                     const PS = pTo > 0.5 ? PU : PD;
                     pv += (PS.k * (pTo - p) - PS.c * pv) * H; p += pv * H;
-                    // Gel: Ziel-Dehnung folgt der Geschwindigkeit; beim Abbremsen schwingt sie über
+                    // Gel: Dehnung folgt der Geschwindigkeit und schwingt träge nach
                     const jTarget = Math.min(Math.abs(vx) / 2400, 0.26) * clamp(p, 0, 1);
                     jv += (JS.k * (jTarget - j) - JS.c * jv) * H; j += jv * H;
                     R += (RTo - R) * (RTo > R ? 0.06 : 0.02);
+                    glow += (glowTo - glow) * (glowTo > glow ? 0.04 : 0.009);
                 }
-                // Ablauf nach der Ankunft
-                if (phase === 'travel' && !dragging && Math.abs(xTo - x) < 2 && Math.abs(vx) < 120) {
-                    phase = 'settle'; settleT0 = t;
-                    if (onArrive) { const f = onArrive; onArrive = null; f(); }
-                }
-                if (phase === 'settle') {
-                    if (t - settleT0 > 60) RTo = 0;
-                    if (t - settleT0 > 200) { pTo = 0; phase = null; }
+                // Ohne Anhalten: schon beim Abbremsen langsam absetzen
+                if (phase === 'travel' && !dragging) {
+                    const done = dist0 < 2 ? (t - t0 > 140) : (Math.abs(xTo - x) < Math.max(2, dist0 * 0.35));
+                    if (done) { pTo = 0; RTo = 0; phase = null; }
                 }
                 render();
                 const resting = !dragging && !phase && Math.abs(x - xTo) < 0.1 && Math.abs(vx) < 0.5
                     && Math.abs(p - pTo) < 0.001 && Math.abs(pv) < 0.01 && Math.abs(j) < 0.001 && Math.abs(jv) < 0.012
-                    && R < 0.002 && over < 0.001;
-                if (resting) { x = xTo; vx = 0; p = pTo; pv = 0; j = jv = 0; R = 0; over = 0; render(); raf = 0; return; }
+                    && R < 0.002 && over < 0.001 && Math.abs(glow - glowTo) < 0.002;
+                if (resting) { x = xTo; vx = 0; p = pTo; pv = 0; j = jv = 0; R = 0; over = 0; glow = glowTo; render(); raf = 0; return; }
                 raf = requestAnimationFrame(frame);
             }
             function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
             function lift() { if (p < 0.4) jv -= 1.1; pTo = 1; RTo = 1; }
-            function travelTo(idx, cb) {
+            function travelTo(idx) {
                 idx = clamp(idx, 0, order.length - 1);
                 lift();
-                xTo = idx * w; phase = 'travel'; onArrive = cb || null;
+                xTo = idx * w; dist0 = Math.abs(xTo - x); t0 = performance.now(); phase = 'travel';
                 kick();
             }
-            const contentSwitch = (idx) => () => {
-                const sem = order[clamp(idx, 0, order.length - 1)];
-                if (sem !== currentSemester) requestAnimationFrame(() => switchSemester(sem));
-            };
 
             function init() {
                 track = document.getElementById('seg-track');
                 labels = document.getElementById('seg-labels');
                 thumb = document.getElementById('seg-thumb');
-                lens = document.getElementById('seg-lens');
                 plain = document.getElementById('seg-plain');
                 shadow = document.getElementById('seg-shadow');
-                refract = document.getElementById('seg-refract');
+                cv = document.getElementById('seg-gl');
                 plain.innerHTML = labels.innerHTML;
-                lens.innerHTML = '<div class="seg-bar-copy"></div>' + labels.innerHTML;
+                G = setupGL();
+                useGL(!!G);
                 measure();
                 x = xTo = idxOf(currentSemester) * w;
                 render();
+                if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); render(); });
 
+                const setGlow = (e) => { const r = track.getBoundingClientRect(); gx = e.clientX - r.left + ml; gy = e.clientY - r.top + MY; };
                 track.addEventListener('pointerdown', (e) => {
                     if (e.button !== undefined && e.button > 0) return;
                     dragging = true; moved = false; phase = null;
                     downX = localX(e);
                     grab = (downX >= x && downX <= x + w) ? downX - x : w / 2;
                     dragTarget = x;
+                    setGlow(e); glowTo = 1;
                     try { track.setPointerCapture(e.pointerId); } catch (_) {}
                     lift(); kick();
                 });
                 track.addEventListener('pointermove', (e) => {
                     if (!dragging) return;
+                    setGlow(e);
                     const lx = localX(e);
                     if (!moved && Math.abs(lx - downX) > 6) moved = true;
-                    if (moved) { dragTarget = lx - grab; kick(); }
+                    if (moved) dragTarget = lx - grab;
+                    kick();
                 });
                 const end = (e, cancelled) => {
                     if (!dragging) return;
-                    dragging = false;
+                    dragging = false; glowTo = 0;
                     if (cancelled) { travelTo(idxOf(currentSemester)); return; }
-                    const idx = moved ? Math.round((x + vx * 0.07) / w) : Math.floor(localX(e) / w);
-                    travelTo(idx, contentSwitch(idx));
+                    const idx = clamp(moved ? Math.round((x + vx * 0.07) / w) : Math.floor(localX(e) / w), 0, order.length - 1);
+                    travelTo(idx);
+                    // Inhalt sofort wechseln: die Rechenzeit fällt auf den Start, nicht mitten in die Animation
+                    if (order[idx] !== currentSemester) switchSemester(order[idx]);
                 };
                 track.addEventListener('pointerup', (e) => end(e, false));
                 track.addEventListener('pointercancel', (e) => end(e, true));
