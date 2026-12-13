@@ -1,6 +1,6 @@
 // Gradelight Offline-Cache. Speichert nur die App-Dateien, NIE die Noten
 // (die liegen weiterhin im localStorage und werden hier nicht angefasst).
-const CACHE = 'gradelight-v4';
+const CACHE = 'gradelight-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
